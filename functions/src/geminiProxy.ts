@@ -9,11 +9,16 @@ const primaryModel = defineString('GEMINI_PRIMARY_MODEL', { default: 'gemini-3.5
 const fallbackModel = defineString('GEMINI_FALLBACK_MODEL', { default: 'gemini-3.8-flash' });
 
 type GeminiPayload = {
+  candidates?: Array<{ finishReason?: string }>;
   usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; totalTokenCount?: number };
   error?: { message?: string; status?: string };
 };
 
 const thinkingLevelFor = (model: string) => (model.includes('flash-lite') ? 'MINIMAL' : 'LOW');
+const SAME_MODEL_ATTEMPTS = 3;
+const RETRY_DELAYS_MS = [900, 2200];
+
+const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 const buildGeminiPayload = (contents: unknown[], model: string) =>
   JSON.stringify({
@@ -24,7 +29,7 @@ const buildGeminiPayload = (contents: unknown[], model: string) =>
     generationConfig: {
       temperature: 0.65,
       topP: 0.9,
-      maxOutputTokens: 1800,
+      maxOutputTokens: 4096,
       responseMimeType: 'application/json',
       thinkingConfig: { thinkingLevel: thinkingLevelFor(model) },
     },
@@ -34,6 +39,9 @@ const geminiApiKey = defineSecret('GEMINI_API_KEY');
 
 const isValidContents = (contents: unknown): contents is unknown[] =>
   Array.isArray(contents) && contents.length > 0 && contents.length <= 24;
+
+const isRetryableStatus = (status: number) => status === 404 || status === 429 || status >= 500;
+const isTransientStatus = (status: number) => status === 429 || status === 503;
 
 /**
  * Signed-in app users call this instead of Gemini directly.
@@ -69,53 +77,74 @@ export const generateAi = onRequest(
     const models = [...new Set([primaryModel.value(), fallbackModel.value()].map(model => model.trim()))]
       .filter(model => /^gemini-[a-z0-9.-]+$/.test(model));
     const apiKey = geminiApiKey.value();
+    let lastStatus = 503;
 
     for (const [index, model] of models.entries()) {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 70_000);
-      try {
-        const upstream = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-            body: buildGeminiPayload(contents, model),
-            signal: controller.signal,
-          },
-        );
-        const data = await upstream.json().catch(() => null) as GeminiPayload | null;
-        if (upstream.ok && data) {
-          if (data.usageMetadata) {
-            const { promptTokenCount, candidatesTokenCount, totalTokenCount } = data.usageMetadata;
-            logger.info('Baby name chat token usage', { model, promptTokenCount, candidatesTokenCount, totalTokenCount });
-          }
-          res.status(upstream.status).json(data);
-          return;
-        }
+      for (let attempt = 1; attempt <= SAME_MODEL_ATTEMPTS; attempt += 1) {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 70_000);
+        try {
+          const upstream = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+              body: buildGeminiPayload(contents, model),
+              signal: controller.signal,
+            },
+          );
+          const data = await upstream.json().catch(() => null) as GeminiPayload | null;
+          const finishReason = String(data?.candidates?.[0]?.finishReason || '').toUpperCase();
+          const truncated = upstream.ok && finishReason.includes('MAX_TOKENS');
 
-        const retryable = upstream.status === 404 || upstream.status === 429 || upstream.status >= 500;
-        logger.warn('Gemini request failed', {
-          model,
-          status: upstream.status,
-          attempt: index + 1,
-          upstreamStatus: data?.error?.status,
-          upstreamMessage: String(data?.error?.message || '').slice(0, 180),
-        });
-        if (retryable && index + 1 < models.length) continue;
-        const status = upstream.ok ? 502 : upstream.status;
-        res.status(status).json({ error: { message: 'The AI service could not complete the request.' } });
-        return;
-      } catch {
-        // A timeout or connection failure can happen after Gemini accepted the request.
-        // Avoid submitting another potentially billable request with an ambiguous outcome.
-        logger.error('Gemini request interrupted', { model, attempt: index + 1 });
-        res.status(503).json({ error: { message: 'AI is temporarily unavailable.' } });
-        return;
-      } finally {
-        clearTimeout(timeout);
+          if (upstream.ok && data && !truncated) {
+            if (data.usageMetadata) {
+              const { promptTokenCount, candidatesTokenCount, totalTokenCount } = data.usageMetadata;
+              logger.info('Baby name chat token usage', { model, promptTokenCount, candidatesTokenCount, totalTokenCount });
+            }
+            res.status(upstream.status).json(data);
+            return;
+          }
+
+          lastStatus = truncated ? 503 : (upstream.ok ? 502 : upstream.status);
+          logger.warn('Gemini request failed', {
+            model,
+            status: lastStatus,
+            attempt,
+            modelAttempt: index + 1,
+            finishReason: finishReason || undefined,
+            upstreamStatus: data?.error?.status,
+            upstreamMessage: String(data?.error?.message || '').slice(0, 180),
+          });
+
+          const canRetrySameModel = (truncated || isTransientStatus(lastStatus)) && attempt < SAME_MODEL_ATTEMPTS;
+          if (canRetrySameModel) {
+            await sleep(RETRY_DELAYS_MS[attempt - 1] ?? 2200);
+            continue;
+          }
+
+          const canFallback = (truncated || isRetryableStatus(lastStatus)) && index + 1 < models.length;
+          if (canFallback) {
+            break;
+          }
+
+          res.status(lastStatus === 404 ? 502 : lastStatus).json({
+            error: { message: 'The AI service could not complete the request.' },
+          });
+          return;
+        } catch {
+          // A timeout or connection failure can happen after Gemini accepted the request.
+          // Avoid submitting another potentially billable request with an ambiguous outcome.
+          logger.error('Gemini request interrupted', { model, attempt, modelAttempt: index + 1 });
+          res.status(503).json({ error: { message: 'AI is temporarily unavailable.' } });
+          return;
+        } finally {
+          clearTimeout(timeout);
+        }
       }
     }
+
     logger.error('No valid Gemini models configured');
-    res.status(503).json({ error: { message: 'AI is temporarily unavailable.' } });
+    res.status(lastStatus).json({ error: { message: 'AI is temporarily unavailable.' } });
   },
 );

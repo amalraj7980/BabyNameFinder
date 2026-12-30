@@ -1,6 +1,8 @@
 import {
   parseAssistantReply,
   formatAssistantPlainText,
+  extractNameRequestConstraints,
+  applyNameRequestConstraints,
 } from '../src/services/gemini/babyNameAiParse';
 
 describe('parseAssistantReply', () => {
@@ -57,5 +59,32 @@ describe('parseAssistantReply', () => {
       followUp: 'Want girl names too?',
     });
     expect(text).toContain('1. Diya — Lamp');
+  });
+
+  it('reads starting-letter and gender constraints from informal prompts', () => {
+    expect(
+      extractNameRequestConstraints('give me modern girl name start with A'),
+    ).toEqual({startWith: 'a', gender: 'girl'});
+    expect(
+      extractNameRequestConstraints('Give me modern girl names starting with A'),
+    ).toEqual({startWith: 'a', gender: 'girl'});
+  });
+
+  it('drops names that do not match the requested letter or gender', () => {
+    const parsed = parseAssistantReply(
+      JSON.stringify({
+        intro: 'A few ideas.',
+        names: [
+          {name: 'Aria', meaning: 'Air', gender: 'girl'},
+          {name: 'Mira', meaning: 'Ocean', gender: 'girl'},
+          {name: 'Aarav', meaning: 'Peaceful', gender: 'boy'},
+        ],
+      }),
+    );
+    const filtered = applyNameRequestConstraints(
+      parsed,
+      'give me modern girl name start with A',
+    );
+    expect(filtered.structured.names.map(item => item.name)).toEqual(['Aria']);
   });
 });

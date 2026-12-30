@@ -12,10 +12,11 @@ import {
   parseAssistantReply,
   sanitizeAssistantText,
   formatAssistantPlainText,
+  applyNameRequestConstraints,
 } from './babyNameAiParse';
 
 const MAX_HISTORY_TURNS = 16;
-const REQUEST_TIMEOUT_MS = 100000;
+const REQUEST_TIMEOUT_MS = 115000;
 
 const createMessageId = () =>
   `msg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
@@ -144,6 +145,9 @@ async function callProxy(contents) {
   if (finishReason.includes('SAFETY') || finishReason.includes('BLOCK')) {
     throw new Error('Response blocked by safety filters');
   }
+  if (finishReason.includes('MAX_TOKENS')) {
+    throw new BabyNameAiHttpError(503, 'AI is temporarily unavailable.');
+  }
 
   const text =
     candidate?.content?.parts
@@ -243,7 +247,27 @@ export async function sendBabyNameChatMessage({messages} = {}) {
     throw new Error('Cannot generate content from an empty prompt.');
   }
 
-  const parsed = await enrichNamesFromCatalog(await callProxy(contents));
+  const latestUserText = [...contents]
+    .reverse()
+    .find(turn => turn.role === 'user')?.parts?.[0]?.text;
+
+  let parsed;
+  try {
+    parsed = await callProxy(contents);
+  } catch (error) {
+    const status = error && typeof error.status === 'number' ? error.status : 0;
+    if (status === 429 || status === 503) {
+      await new Promise(resolve => setTimeout(resolve, 1800));
+      parsed = await callProxy(contents);
+    } else {
+      throw error;
+    }
+  }
+
+  parsed = applyNameRequestConstraints(
+    await enrichNamesFromCatalog(parsed),
+    latestUserText,
+  );
   return {
     id: createMessageId(),
     role: 'assistant',
@@ -260,7 +284,11 @@ export const createChatMessage = (role, content) => ({
   createdAt: new Date().toISOString(),
 });
 
-export {sanitizeAssistantText, parseAssistantReply};
+export {
+  sanitizeAssistantText,
+  parseAssistantReply,
+  applyNameRequestConstraints,
+};
 
 export default {
   sendBabyNameChatMessage,

@@ -37,7 +37,7 @@ The Cloud Function owns model choice, matching CareerMate AI:
 1. `GEMINI_PRIMARY_MODEL` default: `gemini-3.5-flash-lite` (low-cost)
 2. `GEMINI_FALLBACK_MODEL` default: `gemini-3.8-flash`
 
-Retryable errors (404 / 429 / 5xx) move to the fallback model. Flash-Lite uses minimal thinking; the fallback uses low thinking so replies stay fast and inexpensive.
+Retryable errors (404 / 429 / 5xx) move to the fallback model. Temporary 429 / 503 demand spikes are retried on the same model before falling back. Flash-Lite uses minimal thinking; the fallback uses low thinking so replies stay fast and inexpensive. Suggestion replies keep names that match the requested starting letter and gender.
 
 ## Chat architecture
 

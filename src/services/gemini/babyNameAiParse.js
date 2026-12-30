@@ -134,6 +134,66 @@ export const formatAssistantPlainText = payload => {
   return lines.join('\n\n').trim();
 };
 
+export const extractNameRequestConstraints = text => {
+  const source = String(text || '');
+  const lower = source.toLowerCase();
+  const letterMatch =
+    lower.match(
+      /(?:start(?:s|ing)? with|begin(?:s|ning)? with|starting letter)\s+([a-z])\b/,
+    ) || lower.match(/\bletter\s+([a-z])\b/);
+  let gender = '';
+  if (/\bgirls?\b/.test(lower)) {
+    gender = 'girl';
+  } else if (/\bboys?\b/.test(lower)) {
+    gender = 'boy';
+  } else if (/\bunisex\b/.test(lower)) {
+    gender = 'unisex';
+  }
+  return {
+    startWith: letterMatch ? letterMatch[1].toLowerCase() : '',
+    gender,
+  };
+};
+
+export const applyNameRequestConstraints = (parsed, userText) => {
+  const names = parsed?.structured?.names;
+  if (!Array.isArray(names) || !names.length) {
+    return parsed;
+  }
+
+  const {startWith, gender} = extractNameRequestConstraints(userText);
+  if (!startWith && !gender) {
+    return parsed;
+  }
+
+  const filtered = names.filter(item => {
+    const name = String(item?.name || '')
+      .trim()
+      .toLowerCase();
+    if (startWith && !name.startsWith(startWith)) {
+      return false;
+    }
+    if (gender && item.gender && item.gender !== 'unknown' && item.gender !== gender) {
+      return false;
+    }
+    return true;
+  });
+
+  if (!filtered.length || filtered.length === names.length) {
+    return parsed;
+  }
+
+  const structured = {
+    ...parsed.structured,
+    names: filtered,
+  };
+  return {
+    ...parsed,
+    structured,
+    content: formatAssistantPlainText(structured) || parsed.content,
+  };
+};
+
 export const parseAssistantReply = raw => {
   const parsed = extractJsonObject(raw);
   if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
