@@ -54,6 +54,10 @@ export const metaDocument = (docId = 'global') =>
 export const appVersionConfigDocument = () =>
   doc(collection(getFirestore(), FIRESTORE_COLLECTIONS.appConfig), 'version');
 
+/** Server-written premium entitlement. Clients may read their own document only. */
+export const entitlementDocument = uid =>
+  doc(collection(getFirestore(), FIRESTORE_COLLECTIONS.entitlements), uid);
+
 /** @deprecated use metaDocument — kept for call-site compatibility */
 export const statisticsDocument = (docId = 'global') => metaDocument(docId);
 

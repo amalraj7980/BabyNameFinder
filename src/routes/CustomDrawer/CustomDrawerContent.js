@@ -317,12 +317,8 @@ const CustomDrawerContent = ({navigation}) => {
             style={styles.drawerItem}
             // onPress={() => handleDrawerItemPress('AiAssistant')
             // }
-            onPress={async () => {
-              console.log('is------->', isPrime);
-              const storedIsPrime = await Storage.getIsPrime();
-              console.log('isstoredIsPrime------->', storedIsPrime);
-
-              storedIsPrime
+            onPress={() => {
+              isPrime
                 ? handleDrawerItemPress('AiAssistant')
                 : handleDrawerItemPress('InAppPurchase');
             }}>

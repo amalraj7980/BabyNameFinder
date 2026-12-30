@@ -1,7 +1,7 @@
 {
   "name": "baby-name-finder-functions",
   "private": true,
-  "description": "Authenticated Gemini proxy for Baby Name Finder AI chat",
+  "description": "Baby Name Finder AI proxy and Google Play purchase verification",
   "main": "lib/index.js",
   "engines": {
     "node": "22"
@@ -13,6 +13,7 @@
     "logs": "firebase functions:log"
   },
   "dependencies": {
+    "@googleapis/androidpublisher": "^42.5.0",
     "firebase-admin": "^14.5.0",
     "firebase-functions": "^7.4.0"
   },

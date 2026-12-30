@@ -2,29 +2,16 @@ import React, {
   createContext,
   useEffect,
   useState,
-  useRef,
   useMemo,
   useCallback,
 } from 'react';
-import {I18nManager, AppState} from 'react-native';
+import {I18nManager} from 'react-native';
 import RNRestart from 'react-native-restart';
 import Storage from '../util/Storage'; // Use 'storage' instead of 'Storage'
 import {
   getCardStyle as loadCardStyle,
   setCardStyle as persistCardStyle,
 } from '../services/onboardingStorage';
-import {
-  initConnection,
-  getProducts,
-  getSubscriptions,
-  purchaseErrorListener,
-  purchaseUpdatedListener,
-  requestSubscription,
-  endConnection,
-  requestPurchase,
-  finishTransaction,
-  getAvailablePurchases,
-} from 'react-native-iap';
 import DeviceInfo from 'react-native-device-info';
 
 import en from '../locale/en.json';
@@ -33,8 +20,6 @@ import ar from '../locale/ar.json';
 import 'moment/locale/ar';
 import 'moment/locale/en-in';
 
-const subscriptionIds = ['monthly_premium_ios4'];
-const lifetimeIds = ['lifetime_iap_ios4'];
 export const AppContext = createContext();
 
 const LOCALES = [
@@ -129,15 +114,6 @@ export const AppContextProvider = ({children}) => {
   // };
   useEffect(() => {
     getDeviceId();
-    const loadIsPrimeFromStorage = async () => {
-      try {
-        const storedIsPrime = await Storage.getIsPrime();
-        setIsPrime(storedIsPrime);
-      } catch (error) {
-        console.error('Error loading isPrime from storage:', error);
-      }
-    };
-
     const loadCardStyleFromStorage = async () => {
       try {
         const style = await loadCardStyle();
@@ -147,7 +123,6 @@ export const AppContextProvider = ({children}) => {
       }
     };
 
-    loadIsPrimeFromStorage();
     loadCardStyleFromStorage();
   }, []);
 
@@ -166,172 +141,6 @@ export const AppContextProvider = ({children}) => {
       setDislikeCount(next.dislikeCount);
     });
   }, []);
-  const [appState, setAppState] = useState(AppState.currentState);
-
-  useEffect(() => {
-    const initIAP = async () => {
-      try {
-        await initConnection();
-        if (subscriptionIds.length) {
-          const subscriptions = await getSubscriptions({skus: subscriptionIds});
-          console.log(
-            'Available subscriptions in context------>:',
-            subscriptions,
-          );
-        } else {
-          console.warn('"subscriptionIds" is empty or not initialized.');
-        }
-        // Fetch one-time purchase products
-        if (lifetimeIds.length) {
-          const products = await getProducts({skus: lifetimeIds});
-          console.log(
-            'Available one-time purchase products in context------>:',
-            products,
-          );
-        } else {
-          console.warn('"lifetimeIds" is empty or not initialized.');
-        }
-      } catch (err) {
-        // console.warn('IAP initialization error:--->', err);
-      }
-    };
-
-    const purchaseErrorSubscription = purchaseErrorListener(error => {
-      console.warn('Purchase error:', error);
-    });
-
-    initIAP();
-
-    return () => {
-      purchaseErrorSubscription.remove();
-      endConnection();
-    };
-  }, []);
-
-  // const checkIAPSubscriptionValidity = async () => {
-  //   try {
-  //     const purchaseHistory = await getPurchaseHistory();
-  //     const latestPurchase = purchaseHistory[1]; // Assuming sorted by date
-  //     const isSubscriptionActive = subscriptionIds.includes(
-  //       latestPurchase?.productId,
-  //     );
-  //     // ||
-  //     // lifetimeIds.includes(latestPurchase?.productId);
-  //     console.log(
-  //       'my dep lifetime---->',
-  //       lifetimeIds.includes(latestPurchase?.productId),
-  //     );
-  //     console.log(
-  //       'my dep subscriptionIds---->',
-  //       subscriptionIds.includes(latestPurchase?.productId),
-  //     );
-
-  //     console.log('purchaseHistory------->', purchaseHistory);
-  //     console.log('isSubscriptionActive------->', isSubscriptionActive);
-
-  //     if (isSubscriptionActive) {
-  //       setIsPrime(true);
-  //       await Storage.setIsPrime(true);
-  //     } else {
-  //       setIsPrime(false);
-  //       await Storage.setIsPrime(false);
-  //     }
-  //   } catch (error) {
-  //     console.error('Error checking IAP subscription:', error);
-  //   }
-  // };
-  // const checkIAPSubscriptionValidity = async () => {
-  //   try {
-  //     // Gets the list of all purchased items that have not been consumed.
-  //     const availablePurchases = await getAvailablePurchases();
-
-  //     // Find if the user has any active subscriptions
-  //     const activeSubscription = availablePurchases.find(purchase =>
-  //       subscriptionIds.includes(purchase.productId),
-  //     );
-
-  //     // Find if the user has any lifetime purchases
-  //     const lifetimePurchase = availablePurchases.find(purchase =>
-  //       lifetimeIds.includes(purchase.productId),
-  //     );
-  //     console.log('availablePurchases---->@@@@@@@@@@@@', availablePurchases);
-
-  //     console.log(
-  //       'activeSubscription---->@@@@@@@',
-  //       activeSubscription.autoRenewingAndroid,
-  //     );
-  //     console.log('lifetimePurchase---->@@@@@@@', lifetimePurchase);
-
-  //     // If an active subscription or lifetime purchase is found, mark as Prime
-  //     if (activeSubscription.autoRenewingAndroid || lifetimePurchase) {
-  //       setIsPrime(true);
-  //       await Storage.setIsPrime(true);
-  //     } else {
-  //       setIsPrime(false);
-  //       await Storage.setIsPrime(false);
-  //     }
-  //   } catch (error) {
-  //     console.error('Error checking IAP subscription:', error);
-  //   }
-  // };
-
-  useEffect(() => {
-    const subscriptionInterval = setInterval(() => {
-      checkIAPSubscriptionValidity(); // Check IAP subscription as well
-    }, 5000); // check every minute
-
-    return () => {
-      clearInterval(subscriptionInterval);
-    };
-  }, []);
-  // // Set up a ref to keep track of the timer
-  // const subscriptionCheckTimer = useRef(null);
-
-  // // When component mounts and unmounts
-  // useEffect(() => {
-  //   // Start the periodic check when the component mounts
-  //   subscriptionCheckTimer.current = setInterval(
-  //     checkIAPSubscriptionValidity,
-  //     1 * 60 * 1000,
-  //   ); // every 5 minutes
-
-  //   // Clear the timer when the component unmounts
-  //   return () => {
-  //     if (subscriptionCheckTimer.current) {
-  //       clearInterval(subscriptionCheckTimer.current);
-  //     }
-  //   };
-  // }, []);
-
-  const checkIAPSubscriptionValidity = async () => {
-    try {
-      const availablePurchases = await getAvailablePurchases();
-      const activeSubscription = availablePurchases.find(purchase =>
-        subscriptionIds.includes(purchase.productId),
-      );
-      const lifetimePurchase = availablePurchases.find(purchase =>
-        lifetimeIds.includes(purchase.productId),
-      );
-      //console.log('availablePurchases------->', availablePurchases);
-      //console.log('lifetimePurchase------->', lifetimePurchase);
-
-      // console.log('activeSubscription------->', activeSubscription);
-      const isAutoRenewing = activeSubscription
-        ? activeSubscription.autoRenewingAndroid
-        : false;
-      //console.log('isAutoRenewing----->', isAutoRenewing);
-      if (isAutoRenewing || lifetimePurchase) {
-        setIsPrime(true);
-        await Storage.setIsPrime(true);
-      } else {
-        setIsPrime(false);
-        await Storage.setIsPrime(false);
-      }
-    } catch (error) {
-      console.error('Error checking IAP subscription:', error);
-    }
-  };
-
   /** This function is used to load owner languages */
   const loadLocale = async () => {
     try {

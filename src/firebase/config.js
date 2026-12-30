@@ -29,6 +29,8 @@ export const FIRESTORE_COLLECTIONS = {
   partnerSessions: 'partnerSessions',
   /** Remote force/optional update gate (`app_config/version`). */
   appConfig: 'app_config',
+  /** Server-written premium entitlement (`entitlements/{uid}`). */
+  entitlements: 'entitlements',
 };
 
 export const REACTION_SUBCOLLECTIONS = {

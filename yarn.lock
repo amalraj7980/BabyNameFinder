@@ -4202,11 +4202,12 @@ __metadata:
     react-native-flash-message: ^0.4.2
     react-native-fs: ^2.20.0
     react-native-gesture-handler: ^2.28.0
-    react-native-iap: 12.16.4
+    react-native-iap: 14.7.20
     react-native-image-picker: ^8.2.1
     react-native-in-app-review: ^4.3.5
     react-native-keyboard-controller: ^1.22.2
     react-native-linear-gradient: ^2.8.3
+    react-native-nitro-modules: ^0.36.1
     react-native-pager-view: ^6.8.1
     react-native-paper: ^5.13.1
     react-native-permissions: ^5.4.2
@@ -10195,17 +10196,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-native-iap@npm:12.16.4":
-  version: 12.16.4
-  resolution: "react-native-iap@npm:12.16.4"
+"react-native-iap@npm:14.7.20":
+  version: 14.7.20
+  resolution: "react-native-iap@npm:14.7.20"
   peerDependencies:
-    expo: ">=47.0.0"
-    react: ">=16.13.1"
-    react-native: ">=0.65.1"
-  peerDependenciesMeta:
-    expo:
-      optional: true
-  checksum: dde61376f4c7ea396746b90140bdcf16777dd6082b4d316c0d1bba9b285c2f3e8ea004e2bddd0b48758ce5830236193e56e574567f8d7057bf1c9dcb572c19b5
+    react: "*"
+    react-native: "*"
+    react-native-nitro-modules: ^0.35.0
+  checksum: 64e4a8eb3d5a016c385e71910463f05992ca5cb69995fb88727553c5d27f35abfc4487ea540bb22e0206aed9d54d232953dccfce2079b54aaad3123ba6ff99bb
   languageName: node
   linkType: hard
 
@@ -10265,6 +10263,16 @@ __metadata:
     react: "*"
     react-native: "*"
   checksum: f980d324e551bbc475c6406bdc5250a08242020cbe653412fa169bbdf51e28a502e225de105b4d696d6a1a1b733d44782469020f4936d8b3ce0e2c78e51cf58f
+  languageName: node
+  linkType: hard
+
+"react-native-nitro-modules@npm:^0.36.1":
+  version: 0.36.5
+  resolution: "react-native-nitro-modules@npm:0.36.5"
+  peerDependencies:
+    react: "*"
+    react-native: "*"
+  checksum: 4739190a0ffd2a11ed8d506b24fb168fd7d5070617a2a0734e5ac8aa26df5d5a49be6c55b7bf94b8eac8439d896c1c6257f3b04cbfbca06d7d8f0c186c97f2e3
   languageName: node
   linkType: hard
 

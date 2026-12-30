@@ -47,6 +47,11 @@ const DiscoverStack = () => (
       component={InAppPurchase}
       options={{headerShown: false}}
     />
+    <DiscoverStackNav.Screen
+      name="AiAssistant"
+      component={AiAssistant}
+      options={{headerShown: false}}
+    />
   </DiscoverStackNav.Navigator>
 );
 

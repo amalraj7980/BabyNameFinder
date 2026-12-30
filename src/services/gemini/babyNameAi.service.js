@@ -58,6 +58,9 @@ export const getBabyNameAiErrorMessage = error => {
   if (status === 401 || lower.includes('sign in')) {
     return 'Please sign in to use AI.';
   }
+  if (status === 403 || lower.includes('pro feature')) {
+    return 'Baby Name AI is a Pro feature. Unlock Pro to continue.';
+  }
   if (lower.includes('not configured') || lower.includes('missing')) {
     return 'AI is not available right now. Please try again later.';
   }

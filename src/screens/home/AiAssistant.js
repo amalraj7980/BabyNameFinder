@@ -1,5 +1,6 @@
 import React, {
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -37,6 +38,8 @@ import {
 import {BABY_NAME_AI_STARTER_PROMPTS} from '../../services/gemini/babyNameAiSystem';
 import {isGeminiConfigured} from '../../config/gemini';
 import {speakNamePronunciation} from '../../services/speakPronunciation';
+import {AppContext} from '../../context/AppContext';
+import {usePremiumSnapshot} from '../../hooks/usePurchase';
 
 const C = T.colors;
 
@@ -221,6 +224,8 @@ const AssistantMessageBody = ({item, onFollowUp, disabled}) => {
 
 const AiAssistant = ({navigation}) => {
   const insets = useSafeAreaInsets();
+  const {isPrime} = useContext(AppContext);
+  const premiumSnapshot = usePremiumSnapshot();
   const listRef = useRef(null);
   const sendingRef = useRef(false);
   const inputRef = useRef(null);
@@ -233,6 +238,13 @@ const AiAssistant = ({navigation}) => {
 
   useFocusEffect(
     useCallback(() => {
+      if (!premiumSnapshot.entitlementLoaded) {
+        return undefined;
+      }
+      if (!isPrime) {
+        navigation.replace('InAppPurchase');
+        return undefined;
+      }
       applyAppStatusBar('dark-content');
       const parent = navigation.getParent();
       parent?.setOptions({
@@ -244,7 +256,7 @@ const AiAssistant = ({navigation}) => {
         });
         applyAppStatusBar('dark-content');
       };
-    }, [navigation, insets.bottom]),
+    }, [navigation, insets.bottom, isPrime, premiumSnapshot.entitlementLoaded]),
   );
 
   const scrollToEnd = useCallback(() => {
@@ -421,6 +433,14 @@ const AiAssistant = ({navigation}) => {
   }, [loading]);
 
   const bottomPad = Math.max(insets.bottom, Platform.OS === 'android' ? 12 : 10);
+
+  if (!premiumSnapshot.entitlementLoaded || !isPrime) {
+    return (
+      <View style={[styles.root, {alignItems: 'center', justifyContent: 'center'}]}>
+        <ActivityIndicator color={T.colors.primary} />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.root}>

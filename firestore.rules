@@ -116,6 +116,17 @@ service cloud.firestore {
       }
     }
 
+    // Premium entitlement — written only by the purchase-verification backend (Admin SDK).
+    match /entitlements/{userId} {
+      allow read: if isOwner(userId);
+      allow write: if false;
+    }
+
+    // Play purchase tokens — backend only.
+    match /purchaseRecords/{recordId} {
+      allow read, write: if false;
+    }
+
     // Partner sessions (max 2 users; join via code in app logic)
     match /partnerSessions/{sessionId} {
       allow read: if isSignedIn()

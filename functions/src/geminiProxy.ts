@@ -1,9 +1,11 @@
 import { getAuth } from 'firebase-admin/auth';
+import { getFirestore } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions/v2';
 import { onRequest } from 'firebase-functions/v2/https';
 import { defineSecret, defineString } from 'firebase-functions/params';
 
 import { BABY_NAME_AI_SYSTEM_INSTRUCTION } from './babyNamePrompt';
+import { entitlementGrantsAccess } from './entitlement';
 
 const primaryModel = defineString('GEMINI_PRIMARY_MODEL', { default: 'gemini-3.5-flash-lite' });
 const fallbackModel = defineString('GEMINI_FALLBACK_MODEL', { default: 'gemini-3.8-flash' });
@@ -61,10 +63,17 @@ export const generateAi = onRequest(
       res.status(401).json({ error: { message: 'Please sign in to use AI.' } });
       return;
     }
+    let uid = '';
     try {
-      await getAuth().verifyIdToken(bearer);
+      uid = (await getAuth().verifyIdToken(bearer)).uid;
     } catch {
       res.status(401).json({ error: { message: 'Please sign in to use AI.' } });
+      return;
+    }
+
+    const entitlement = await getFirestore().collection('entitlements').doc(uid).get();
+    if (!entitlementGrantsAccess(entitlement.data())) {
+      res.status(403).json({ error: { message: 'Baby Name AI is a Pro feature.' } });
       return;
     }
 

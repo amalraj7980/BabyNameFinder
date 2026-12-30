@@ -1,5 +1,5 @@
 import React, {useEffect, useState, useContext, useCallback} from 'react';
-import {View, Alert, Text, TouchableOpacity} from 'react-native';
+import {View, Text, TouchableOpacity} from 'react-native';
 import {createStackNavigator} from '@react-navigation/stack';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import {Colors} from '../styles';
@@ -22,28 +22,16 @@ import SettingsScreen from '../screens/settings/SettingsScreen';
 import AntDesign from 'react-native-vector-icons/AntDesign';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {shareBabyName} from '../services/shareBabyName';
-import {Storage} from '../util';
 import {getTotalNamesCount} from '../api';
-import {
-  initConnection,
-  purchaseErrorListener,
-  purchaseUpdatedListener,
-  getAvailablePurchases,
-  endConnection,
-} from 'react-native-iap';
-
 import {AppContext} from '../context/AppContext';
 import {appStackStyles as styles} from './appStackStyles';
 
 const Stack = createStackNavigator();
-const SUBSCRIPTION_IDS = ['monthly_premium_ios4'];
-const LIFETIME_IDS = ['lifetime_iap_ios4'];
 
 const AppStack = ({navigation}) => {
   const [filteredData] = useState([]);
   const [nameCount, setNamecount] = useState(0);
   const {
-    setIsPrime,
     setIsUndoEnabled,
     setSeachfilterData,
     seachfilterData,
@@ -61,50 +49,6 @@ const AppStack = ({navigation}) => {
     };
     loadCount();
   }, []);
-
-  useEffect(() => {
-    initConnection().catch(err => {
-      console.warn('initConnection', err.message);
-    });
-
-    const purchaseUpdateSubscription = purchaseUpdatedListener(() => {});
-    const purchaseErrorSubscription = purchaseErrorListener(error => {
-      console.log('purchaseErrorListener', error);
-    });
-
-    return () => {
-      purchaseUpdateSubscription?.remove?.();
-      purchaseErrorSubscription.remove();
-      endConnection();
-    };
-  }, []);
-
-  const handleRestorePurchases = useCallback(async () => {
-    try {
-      const restoredPurchases = await getAvailablePurchases();
-      if (restoredPurchases.length > 0) {
-        for (const purchase of restoredPurchases) {
-          if (
-            SUBSCRIPTION_IDS.includes(purchase.productId) ||
-            LIFETIME_IDS.includes(purchase.productId)
-          ) {
-            setIsPrime(true);
-            Storage.setIsPrime(true);
-            navigation.navigate('AiAssistant');
-            break;
-          }
-        }
-      } else {
-        Alert.alert(
-          '',
-          'No Subscription to Restore. Please subscribe to access premium features!',
-          [{text: 'OK'}],
-        );
-      }
-    } catch (err) {
-      console.log('restorePurchases Error', err);
-    }
-  }, [navigation, setIsPrime]);
 
   const shareNameList = useCallback(name => {
     void shareBabyName(name);
@@ -296,17 +240,7 @@ const AppStack = ({navigation}) => {
       <Stack.Screen
         name="InAppPurchase"
         component={InAppPurchase}
-        options={({navigation: stackNavigation}) => ({
-          headerTitle: () => simpleHeaderTitle('PRO Version'),
-          headerLeft: () => renderBackOrMenu(stackNavigation),
-          headerRight: () => (
-            <TouchableOpacity
-              onPress={handleRestorePurchases}
-              style={styles.restoreBtn}>
-              <Text style={styles.restoreText}>RESTORE</Text>
-            </TouchableOpacity>
-          ),
-        })}
+        options={{headerShown: false}}
       />
       <Stack.Screen
         name="Settings"

@@ -113,11 +113,21 @@ function stripSupportDeps(relPath) {
 
 stripSupportDeps('node_modules/react-native-iap/android/build.gradle');
 
+const iapNitroModule = path.join(
+  root,
+  'node_modules/react-native-iap/android/src/main/java/com/margelo/nitro/iap/HybridRnIap.kt',
+);
+const iapIsNitro = fs.existsSync(iapNitroModule);
+
 /**
  * Play Billing Library 8: react-native-iap 12.16 still compiles against PBL 7 APIs.
  * Patch the Play module so Google Play's 8.0.0+ requirement can be met.
+ * react-native-iap 14 already ships Billing 8 via Nitro — do not rewrite it.
  */
 function patchPlayBillingV8() {
+  if (iapIsNitro) {
+    return;
+  }
   const gradleProps = path.join(
     root,
     'node_modules/react-native-iap/android/gradle.properties',
@@ -249,10 +259,12 @@ function walkKotlin(dir, visitor) {
   }
 }
 
-walkKotlin(
-  path.join(root, 'node_modules/react-native-iap/android/src'),
-  full => patchCurrentActivity(path.relative(root, full)),
-);
+if (!iapIsNitro) {
+  walkKotlin(
+    path.join(root, 'node_modules/react-native-iap/android/src'),
+    full => patchCurrentActivity(path.relative(root, full)),
+  );
+}
 
 /**
  * Windows + NDK 27: worklets/reanimated may fail to link libc++ unless

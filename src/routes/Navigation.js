@@ -5,6 +5,7 @@ import {createStackNavigator} from '@react-navigation/stack';
 import {Storage} from '../util';
 import {AuthContext, AuthContextProvider} from '../context/AuthContext';
 import {AppContextProvider} from '../context/AppContext';
+import PremiumBootstrap from '../components/PremiumBootstrap';
 import SplashScreen from '../screens/Auth/SplashScreen';
 import ForceUpdateScreen from '../screens/appUpdate/ForceUpdateScreen';
 import InAppUpdateReadyModal from '../screens/appUpdate/InAppUpdateReadyModal';
@@ -174,6 +175,7 @@ const Navigation = () => {
         <ThemeProvider>
           <AuthContextProvider>
             <AppContextProvider>
+              <PremiumBootstrap />
               <ThemedNavigation />
             </AppContextProvider>
           </AuthContextProvider>

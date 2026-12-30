@@ -60,6 +60,7 @@ const BabyNamesScreen = ({navigation, route}) => {
     seachfilterData,
     setIsUndoEnabled,
     isUndoEnabled,
+    isPrime,
   } = useContext(AppContext);
 
   const {loginOccurred, userId, firebaseReady} = useContext(AuthContext);
@@ -290,14 +291,13 @@ const BabyNamesScreen = ({navigation, route}) => {
     setIsPopupVisible(false);
   }, []);
 
-  const openAiOrPro = useCallback(async () => {
-    const storedIsPrime = await Storage.getIsPrime();
-    if (storedIsPrime) {
+  const openAiOrPro = useCallback(() => {
+    if (isPrime) {
       navigation.navigate('AiAssistant');
     } else {
       navigation.navigate('InAppPurchase');
     }
-  }, [navigation]);
+  }, [isPrime, navigation]);
 
   const listContentStyle = useMemo(
     () => [styles.listContent, {paddingBottom: bottomPad + 24}],

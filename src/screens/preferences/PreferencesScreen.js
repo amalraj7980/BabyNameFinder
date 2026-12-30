@@ -235,7 +235,7 @@ const PreferencesScreen = ({navigation}) => {
         return;
       }
       if (key === 'aiAssistant') {
-        navigation.navigate('AiAssistant');
+        navigation.navigate(isPrime ? 'AiAssistant' : 'InAppPurchase');
         return;
       }
       if (key === 'privacy') {
@@ -261,7 +261,7 @@ const PreferencesScreen = ({navigation}) => {
         'Notification settings will open when enabled on your device.',
       );
     },
-    [navigation, logoutUser],
+    [navigation, logoutUser, isPrime],
   );
 
   const initial = (displayName || 'Y').charAt(0).toUpperCase();
