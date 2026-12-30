@@ -3,7 +3,6 @@ import {
   Text,
   Pressable,
   ActivityIndicator,
-  Alert,
 } from 'react-native';
 import {AppContext} from '../../context/AppContext';
 import {AuthContext} from '../../context/AuthContext';
@@ -13,6 +12,7 @@ import AuthScreenLayout from './AuthScreenLayout';
 import AuthSocialFooter from './AuthSocialFooter';
 import AuthGoogleLoadingOverlay from './AuthGoogleLoadingOverlay';
 import {authStyles} from './authStyles';
+import {showAppAlert} from '../../components/AppAlert';
 
 const SignInScreen = ({navigation}) => {
   const {
@@ -67,7 +67,7 @@ const SignInScreen = ({navigation}) => {
 
   const finishLogin = session => {
     if (!session?.userId) {
-      Alert.alert(
+      showAppAlert(
         'Error',
         'Invalid Email or Password. Please check the information entered.',
       );

@@ -5,7 +5,6 @@ import {
   TouchableOpacity,
   FlatList,
   Animated,
-  Alert,
   PanResponder,
   Dimensions,
   Share,

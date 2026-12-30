@@ -85,7 +85,7 @@ const PreferencesStack = () => (
     <PreferencesStackNav.Screen
       name="Settings"
       component={SettingsScreen}
-      options={{headerShown: true, title: 'Settings'}}
+      options={{headerShown: false}}
     />
     <PreferencesStackNav.Screen
       name="PrivacyPolicy"

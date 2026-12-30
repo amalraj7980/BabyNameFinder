@@ -166,11 +166,7 @@ export async function rateAppFromSettings() {
   }
   promptInFlight = true;
   try {
-    if (!(await isOnline())) {
-      await openPlayStoreListing();
-      return;
-    }
-    await requestReviewOrOpenStore();
+    await openPlayStoreListing();
   } finally {
     promptInFlight = false;
   }

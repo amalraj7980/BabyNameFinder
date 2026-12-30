@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  Alert,
   TextInput,
   Modal,
   ActivityIndicator,
@@ -25,6 +24,7 @@ import {
   createPartnerSession,
   joinPartnerSession,
 } from '../../services/partner.service';
+import {showAppAlert} from '../../components/AppAlert';
 
 const OnboardingPartnerScreen = ({navigation}) => {
   const insets = useSafeAreaInsets();
@@ -65,7 +65,7 @@ const OnboardingPartnerScreen = ({navigation}) => {
         // User cancelled share sheet — session + code still created on backend
       }
     } catch (e) {
-      Alert.alert(
+      showAppAlert(
         'Could not create invite',
         e?.message ||
           'Check your connection. Guests need Anonymous Auth enabled in Firebase.',
@@ -81,7 +81,7 @@ const OnboardingPartnerScreen = ({navigation}) => {
     }
     const code = joinCode.trim();
     if (!/^\d{6}$/.test(code)) {
-      Alert.alert('Enter a valid 6-digit invite code');
+      showAppAlert('Enter a valid 6-digit invite code');
       return;
     }
     setBusy(true);
@@ -90,7 +90,7 @@ const OnboardingPartnerScreen = ({navigation}) => {
       setCodeModal(false);
       await finish();
     } catch (e) {
-      Alert.alert('Could not join', e?.message || 'Try again.');
+      showAppAlert('Could not join', e?.message || 'Try again.');
     } finally {
       setBusy(false);
     }

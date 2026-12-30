@@ -1,5 +1,5 @@
 import {useContext, useEffect} from 'react';
-import {Alert, AppState} from 'react-native';
+import {AppState} from 'react-native';
 
 import {BillingService, PremiumService, PurchaseRepository} from '../billing';
 import {billingErrorFields, billingLog} from '../billing/billingLog';
@@ -17,6 +17,7 @@ import {
 import {statusHasAccess} from '../billing/PremiumService';
 import {Storage} from '../util';
 import {recoverOwnedPurchase} from '../utils/recoverOwnedPurchase';
+import {showAppAlert} from './AppAlert';
 
 const SYNC_RETRY_DELAYS_MS = [15_000, 60_000, 5 * 60_000];
 
@@ -105,7 +106,7 @@ const PremiumBootstrap = () => {
       premiumStore.setPurchasing(false);
       if (BillingService.isCancelledError(errorEvent)) {
         if (purchasing) {
-          Alert.alert('Purchase cancelled', 'No charge was made.');
+          showAppAlert('Purchase cancelled', 'No charge was made.');
         }
         return;
       }
@@ -124,7 +125,7 @@ const PremiumBootstrap = () => {
         return;
       }
       premiumStore.setError(message);
-      Alert.alert('Purchase failed', message);
+      showAppAlert('Purchase failed', message);
     });
 
     return () => {

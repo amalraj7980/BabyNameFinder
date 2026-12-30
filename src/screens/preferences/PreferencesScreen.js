@@ -5,7 +5,6 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Alert,
   Modal,
   TextInput,
   Dimensions,
@@ -34,6 +33,8 @@ import {
 import {logoutFirebase} from '../../services/auth.service';
 import {resolveDisplayName} from '../../utils/profileDisplay';
 import {getInstalledAppVersion} from '../../services/appUpdate';
+import {rateAppFromSettings} from '../../services/rating/ratingService';
+import {showAppAlert} from '../../components/AppAlert';
 import {APP_DISPLAY_NAME, APP_VERSION} from '../../constants/appInfo';
 import {
   NAME_STYLE_OPTIONS,
@@ -41,9 +42,9 @@ import {
 } from '../../constants/nameStyleOptions';
 
 const {width: SCREEN_W} = Dimensions.get('window');
-const H_PAD = 14;
-const CARD_PAD = 14;
-const PREVIEW_W = Math.min(SCREEN_W * 0.48, 176);
+const H_PAD = 18;
+const PREVIEW_GAP = 10;
+const PREVIEW_W = (SCREEN_W - H_PAD * 2 - 32 - PREVIEW_GAP) / 2;
 const PREVIEW_H = 188;
 
 const C = T.colors;
@@ -51,26 +52,53 @@ const C = T.colors;
 const STYLE_OPTIONS = NAME_STYLE_OPTIONS;
 
 const ACCOUNT_ROWS = [
-  {key: 'aiAssistant', label: 'Baby Name AI', icon: 'sparkles', color: '#AF52DE'},
-  {key: 'notifications', label: 'Notifications', icon: 'notifications', color: '#4C9AFF'},
-  {key: 'privacy', label: 'Privacy', icon: 'lock-closed', color: '#34C759'},
-  {key: 'terms', label: 'Terms of Use', icon: 'document-text', color: '#FFCC00'},
-  {key: 'help', label: 'Help & Support', icon: 'help-circle', color: '#FF6B8A'},
-  {key: 'restore', label: 'Restore Purchases', icon: 'refresh', color: C.primary},
+  {
+    key: 'aiAssistant',
+    label: 'Baby Name AI',
+    hint: 'Ask for names, meanings, and origins',
+    icon: 'sparkles',
+    color: C.primary,
+    well: C.primaryFill,
+  },
+  {
+    key: 'privacy',
+    label: 'Privacy',
+    hint: 'How your data is used',
+    icon: 'lock-closed',
+    color: '#3E8F62',
+    well: 'rgba(152, 216, 170, 0.22)',
+  },
+  {
+    key: 'terms',
+    label: 'Terms of Use',
+    hint: 'App rules and subscription terms',
+    icon: 'document-text',
+    color: '#B0893E',
+    well: 'rgba(215, 179, 122, 0.22)',
+  },
+  {
+    key: 'help',
+    label: 'Help & Support',
+    hint: 'Email the support team',
+    icon: 'help-circle',
+    color: C.primary,
+    well: C.primaryFill,
+  },
+  {
+    key: 'restore',
+    label: 'Restore Purchases',
+    hint: 'Recover Pro on this Google Play account',
+    icon: 'refresh',
+    color: C.primary,
+    well: C.primaryFill,
+  },
 ];
 
-const StyleChip = ({label, selected, selectedColor, locked, onPress}) => (
+const StyleChip = ({label, selected, locked, onPress}) => (
   <TouchableOpacity
     activeOpacity={0.85}
     onPress={onPress}
-    style={[
-      styles.chip,
-      selected && {
-        backgroundColor: selectedColor || C.mint,
-        borderColor: selectedColor || C.mint,
-      },
-      locked && styles.chipLocked,
-    ]}>
+    style={[styles.chip, selected && styles.chipOn, locked && styles.chipLocked]}>
     <Text
       style={[
         styles.chipText,
@@ -83,6 +111,12 @@ const StyleChip = ({label, selected, selectedColor, locked, onPress}) => (
       <Ionicons name="lock-closed" size={12} color={C.textHint} />
     ) : null}
   </TouchableOpacity>
+);
+
+const IconWell = ({name, color, well}) => (
+  <View style={[styles.iconWell, {backgroundColor: well}]}>
+    <Ionicons name={name} size={16} color={color} />
+  </View>
 );
 
 const PreferencesScreen = ({navigation}) => {
@@ -168,7 +202,6 @@ const PreferencesScreen = ({navigation}) => {
         const next = prev.includes(id)
           ? prev.filter(x => x !== id)
           : [...prev, id];
-        // Never persist only-empty; keep at least one free style if all cleared
         const safe = next.length ? next : ['classic'];
         void setStylePrefs(safe);
         return safe;
@@ -196,7 +229,7 @@ const PreferencesScreen = ({navigation}) => {
       setNameModal(false);
       Toast.show({type: 'success', text1: 'Name updated'});
     } catch (e) {
-      Alert.alert('Could not update name', e?.message || 'Try again.');
+      showAppAlert('Could not update name', e?.message || 'Try again.');
     }
   }, [nameDraft, updateDisplayName]);
 
@@ -207,7 +240,7 @@ const PreferencesScreen = ({navigation}) => {
         return;
       }
       if (key === 'logout') {
-        Alert.alert(
+        showAppAlert(
           'Log out',
           'You will return to guest mode. Cloud favorites stay on your account.',
           [
@@ -226,7 +259,7 @@ const PreferencesScreen = ({navigation}) => {
                   setNameDraft('');
                   Toast.show({type: 'success', text1: 'Logged out'});
                 } catch (e) {
-                  Alert.alert('Logout failed', e?.message || 'Try again.');
+                  showAppAlert('Logout failed', e?.message || 'Try again.');
                 }
               },
             },
@@ -248,7 +281,7 @@ const PreferencesScreen = ({navigation}) => {
       }
       if (key === 'help') {
         Linking.openURL('mailto:careermateai.support@gmail.com').catch(() => {
-          Alert.alert('Help & Support', 'Email careermateai.support@gmail.com');
+          showAppAlert('Help & Support', 'Email careermateai.support@gmail.com');
         });
         return;
       }
@@ -256,33 +289,38 @@ const PreferencesScreen = ({navigation}) => {
         navigation.navigate('InAppPurchase');
         return;
       }
-      Alert.alert(
-        'Notifications',
-        'Notification settings will open when enabled on your device.',
-      );
+      if (key === 'settings') {
+        navigation.navigate('Settings');
+        return;
+      }
+      if (key === 'rate') {
+        void rateAppFromSettings();
+      }
     },
     [navigation, logoutUser, isPrime],
   );
 
   const initial = (displayName || 'Y').charAt(0).toUpperCase();
   return (
-    <LinearGradient colors={[C.bgTop, C.bgBottom]} style={styles.root}>
-      <View style={[styles.headerRow, {paddingTop: insets.top}]}>
-        <View style={styles.headerSpacer} />
-        <Text style={styles.screenTitle}>Preferences</Text>
+    <View style={[styles.root, {paddingTop: insets.top}]}>
+      <View style={styles.headerRow}>
+        <View style={styles.headerText}>
+          <Text style={styles.screenTitle}>Preferences</Text>
+          <Text style={styles.screenSub}>Names, account, and app settings</Text>
+        </View>
         <TouchableOpacity
-          style={[styles.proBadge, isPrime && styles.proBadgeActive]}
+          style={[styles.proBadge, isPrime ? styles.proBadgeActive : styles.freeBadge]}
           onPress={() => navigation.navigate('InAppPurchase')}
           activeOpacity={0.85}
           accessibilityRole="button"
-          accessibilityLabel={isPrime ? 'PRO member' : 'Go PRO'}>
-          {isPrime ? (
-            <Ionicons name="diamond" size={11} color="#FFFFFF" />
-          ) : (
-            <Ionicons name="diamond-outline" size={11} color={C.primary} />
-          )}
-          <Text style={[styles.proBadgeText, isPrime && styles.proBadgeTextOn]}>
-            PRO
+          accessibilityLabel={isPrime ? 'PRO member' : 'FREE plan'}>
+          <Ionicons
+            name={isPrime ? 'diamond' : 'person-outline'}
+            size={12}
+            color={isPrime ? '#FFFFFF' : C.textMuted}
+          />
+          <Text style={[styles.proBadgeText, isPrime ? styles.proBadgeTextOn : styles.freeBadgeText]}>
+            {isPrime ? 'PRO' : 'FREE'}
           </Text>
         </TouchableOpacity>
       </View>
@@ -290,58 +328,60 @@ const PreferencesScreen = ({navigation}) => {
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          {paddingBottom: Math.max(insets.bottom, 12) + 24},
+          {paddingBottom: Math.max(insets.bottom, 12) + 28},
         ]}
         showsVerticalScrollIndicator={false}>
-        {/* Profile */}
-        <View style={styles.card}>
+        <View style={styles.profileCard}>
+          <View style={styles.avatarGlow}>
+            <LinearGradient
+              colors={[C.primarySoft, C.primary]}
+              start={{x: 0.15, y: 0}}
+              end={{x: 0.9, y: 1}}
+              style={styles.avatar}>
+              <Text style={styles.avatarLetter}>{initial}</Text>
+            </LinearGradient>
+            {isPrime ? (
+              <View style={styles.avatarProDot}>
+                <Ionicons name="diamond" size={9} color="#FFFFFF" />
+              </View>
+            ) : null}
+          </View>
+          <View style={styles.profileCopy}>
+            <View style={styles.profileNameRow}>
+              <Text style={styles.profileName} numberOfLines={1}>
+                {displayName}
+              </Text>
+              <View style={[styles.inlinePro, !isPrime && styles.inlineFree]}>
+                <Text style={[styles.inlineProText, !isPrime && styles.inlineFreeText]}>
+                  {isPrime ? 'PRO' : 'FREE'}
+                </Text>
+              </View>
+            </View>
+            {isUserLoggedin && email ? (
+              <Text style={styles.profileEmail} numberOfLines={1}>
+                {email}
+              </Text>
+            ) : (
+              <Text style={styles.profileMeta}>Guest account</Text>
+            )}
+            <Text style={styles.profileMeta}>Swiping since August 2026</Text>
+          </View>
           <TouchableOpacity
-            style={styles.editCorner}
+            style={styles.editBtn}
             onPress={() => {
               setNameDraft(displayName);
               setNameModal(true);
             }}
-            hitSlop={{top: 10, bottom: 10, left: 10, right: 10}}>
-            <Ionicons name="create-outline" size={15} color={C.textHint} />
+            accessibilityRole="button"
+            accessibilityLabel="Edit name">
+            <Ionicons name="create-outline" size={16} color={C.primary} />
           </TouchableOpacity>
-          <View style={styles.profileCenter}>
-            <View style={styles.avatarGlow}>
-              <LinearGradient
-                colors={[C.primarySoft, C.primary]}
-                start={{x: 0.15, y: 0}}
-                end={{x: 0.9, y: 1}}
-                style={styles.avatar}>
-                <Text style={styles.avatarLetter}>{initial}</Text>
-              </LinearGradient>
-              {isPrime ? (
-                <View style={styles.avatarProDot}>
-                  <Ionicons name="diamond" size={9} color="#FFFFFF" />
-                </View>
-              ) : null}
-            </View>
-            <View style={styles.profileNameRow}>
-              <Text style={styles.profileName}>{displayName}</Text>
-              {isPrime ? (
-                <View style={styles.inlinePro}>
-                  <Text style={styles.inlineProText}>PRO</Text>
-                </View>
-              ) : null}
-            </View>
-            {isUserLoggedin && email ? (
-              <Text style={styles.profileEmail}>{email}</Text>
-            ) : null}
-            <Text style={styles.profileMeta}>Swiping since August 2026</Text>
-          </View>
         </View>
 
-        {/* Name Preferences */}
+        <Text style={styles.sectionTitle}>Name preferences</Text>
         <View style={styles.card}>
-          <View style={styles.cardHeaderRow}>
-            <Ionicons name="options-outline" size={14} color={C.primary} />
-            <Text style={styles.cardHeaderTitle}>Name Preferences</Text>
-          </View>
           <Text style={styles.fieldLabel}>Names for</Text>
-          <View style={styles.genderRow}>
+          <View style={styles.genderTrack}>
             <TouchableOpacity
               style={[styles.genderBtn, boy && styles.genderOn]}
               onPress={() => {
@@ -351,6 +391,11 @@ const PreferencesScreen = ({navigation}) => {
                 persistGender(!boy, girl);
               }}
               activeOpacity={0.85}>
+              <Ionicons
+                name="male"
+                size={15}
+                color={boy ? '#FFFFFF' : C.blue}
+              />
               <Text style={[styles.genderText, boy && styles.genderTextOn]}>
                 Boy
               </Text>
@@ -364,41 +409,72 @@ const PreferencesScreen = ({navigation}) => {
                 persistGender(boy, !girl);
               }}
               activeOpacity={0.85}>
+              <Ionicons
+                name="female"
+                size={15}
+                color={girl ? '#FFFFFF' : C.girl}
+              />
               <Text style={[styles.genderText, girl && styles.genderTextOn]}>
                 Girl
               </Text>
             </TouchableOpacity>
           </View>
-          <Text style={styles.fieldLabel}>Name styles</Text>
+
+          <Text style={styles.fieldLabel}>Free styles</Text>
           <View style={styles.chips}>
-            {STYLE_OPTIONS.map(opt => {
-              const locked = isStyleLocked(opt, isPrime);
-              return (
+            {STYLE_OPTIONS.filter(opt => !opt.premium).map(opt => (
+              <StyleChip
+                key={opt.id}
+                label={opt.label}
+                locked={false}
+                selected={stylesSelected.includes(opt.id)}
+                onPress={() => toggleStyle(opt.id)}
+              />
+            ))}
+          </View>
+
+          <View style={styles.proStyleHead}>
+            <Text style={[styles.fieldLabel, styles.proStyleLabel]}>
+              Pro collections
+            </Text>
+            {!isPrime ? (
+              <Text style={styles.proStyleHint}>Unlock with Pro</Text>
+            ) : null}
+          </View>
+          {isPrime ? (
+            <View style={styles.chips}>
+              {STYLE_OPTIONS.filter(opt => opt.premium).map(opt => (
                 <StyleChip
                   key={opt.id}
                   label={opt.label}
-                  locked={locked}
-                  selected={!locked && stylesSelected.includes(opt.id)}
-                  selectedColor={opt.color || C.mint}
+                  locked={false}
+                  selected={stylesSelected.includes(opt.id)}
                   onPress={() => toggleStyle(opt.id)}
                 />
-              );
-            })}
-          </View>
+              ))}
+            </View>
+          ) : (
+            <View style={styles.lockedList}>
+              {STYLE_OPTIONS.filter(opt => opt.premium).map((opt, index, arr) => (
+                <TouchableOpacity
+                  key={opt.id}
+                  style={[
+                    styles.lockedRow,
+                    index !== arr.length - 1 && styles.lockedRowBorder,
+                  ]}
+                  onPress={() => toggleStyle(opt.id)}
+                  activeOpacity={0.8}>
+                  <Text style={styles.lockedRowText}>{opt.label}</Text>
+                  <Ionicons name="lock-closed" size={13} color={C.textHint} />
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
         </View>
 
-        {/* Card Style */}
+        <Text style={styles.sectionTitle}>Card style</Text>
         <View style={styles.card}>
-          <View style={styles.cardHeaderRow}>
-            <Ionicons name="albums-outline" size={14} color={C.primary} />
-            <Text style={styles.cardHeaderTitle}>Card Style</Text>
-          </View>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            decelerationRate="fast"
-            snapToInterval={PREVIEW_W + 14}
-            contentContainerStyle={styles.styleScroll}>
+          <View style={styles.previewRow}>
             <TouchableOpacity
               activeOpacity={0.92}
               onPress={() => selectCardStyle('detailed')}
@@ -406,6 +482,7 @@ const PreferencesScreen = ({navigation}) => {
               <View
                 style={[
                   styles.previewCard,
+                  styles.previewDetailed,
                   cardStyle === 'detailed' && styles.previewActive,
                 ]}>
                 <Text style={styles.previewName}>Charlotte</Text>
@@ -456,7 +533,10 @@ const PreferencesScreen = ({navigation}) => {
                   styles.previewSimple,
                   cardStyle === 'simple' && styles.previewActive,
                 ]}>
-                <Text style={styles.previewName}>Oliver</Text>
+                <View style={styles.previewSimpleBadge}>
+                  <Text style={styles.previewSimpleBadgeText}>Boy</Text>
+                </View>
+                <Text style={styles.previewNameSimple}>Oliver</Text>
                 <Text style={styles.previewMeaningSimple}>
                   Olive tree, peace
                 </Text>
@@ -478,25 +558,16 @@ const PreferencesScreen = ({navigation}) => {
                 </Text>
               </View>
             </TouchableOpacity>
-          </ScrollView>
+          </View>
         </View>
 
-        {/* Account */}
-        <View style={styles.card}>
-          <View style={styles.cardHeaderRow}>
-            <Ionicons name="settings-sharp" size={14} color={C.primary} />
-            <Text style={styles.cardHeaderTitle}>Account</Text>
-          </View>
+        <Text style={styles.sectionTitle}>Account</Text>
+        <View style={styles.listCard}>
           {isUserLoggedin ? (
-            <View
-              style={[
-                styles.accountRow,
-                styles.accountRowStatic,
-                ACCOUNT_ROWS.length === 0 && styles.accountRowLast,
-              ]}>
+            <View style={[styles.accountRow, styles.accountRowBorder]}>
               <View style={styles.accountLeft}>
-                <Ionicons name="person" size={17} color="#4C9AFF" />
-                <View>
+                <IconWell name="person" color="#4C7D9A" well="rgba(94, 194, 215, 0.16)" />
+                <View style={styles.accountCopy}>
                   <Text style={styles.accountLabel}>
                     {displayName || 'Account'}
                   </Text>
@@ -508,14 +579,21 @@ const PreferencesScreen = ({navigation}) => {
             </View>
           ) : (
             <TouchableOpacity
-              style={styles.accountRow}
+              style={[styles.accountRow, styles.accountRowBorder]}
               onPress={() => onAccountPress('login')}
-              activeOpacity={0.7}>
+              activeOpacity={0.75}>
               <View style={styles.accountLeft}>
-                <Ionicons name="person-circle" size={17} color="#4C9AFF" />
-                <Text style={styles.accountLabel}>Login / Sign Up</Text>
+                <IconWell
+                  name="person-circle"
+                  color="#4C7D9A"
+                  well="rgba(94, 194, 215, 0.16)"
+                />
+                <View style={styles.accountCopy}>
+                  <Text style={styles.accountLabel}>Login / Sign Up</Text>
+                  <Text style={styles.accountHint}>Save favorites across devices</Text>
+                </View>
               </View>
-              <Ionicons name="chevron-forward" size={14} color="#C8D0DA" />
+              <Ionicons name="chevron-forward" size={16} color={C.textTertiary} />
             </TouchableOpacity>
           )}
           {ACCOUNT_ROWS.map((row, index) => (
@@ -523,17 +601,44 @@ const PreferencesScreen = ({navigation}) => {
               key={row.key}
               style={[
                 styles.accountRow,
-                index === ACCOUNT_ROWS.length - 1 && styles.accountRowLast,
+                index !== ACCOUNT_ROWS.length - 1 && styles.accountRowBorder,
               ]}
               onPress={() => onAccountPress(row.key)}
-              activeOpacity={0.7}>
+              activeOpacity={0.75}>
               <View style={styles.accountLeft}>
-                <Ionicons name={row.icon} size={17} color={row.color} />
-                <Text style={styles.accountLabel}>{row.label}</Text>
+                <IconWell name={row.icon} color={row.color} well={row.well} />
+                <View style={styles.accountCopy}>
+                  <Text style={styles.accountLabel}>{row.label}</Text>
+                  <Text style={styles.accountHint}>{row.hint}</Text>
+                </View>
               </View>
-              <Ionicons name="chevron-forward" size={14} color="#C8D0DA" />
+              <Ionicons name="chevron-forward" size={16} color={C.textTertiary} />
             </TouchableOpacity>
           ))}
+        </View>
+
+        <Text style={styles.sectionTitle}>App</Text>
+        <View style={styles.appCard}>
+          <TouchableOpacity
+            style={[styles.appRow, styles.accountRowBorder]}
+            onPress={() => onAccountPress('rate')}
+            activeOpacity={0.75}>
+            <View style={styles.accountLeft}>
+              <IconWell name="star" color="#B0893E" well="rgba(215, 179, 122, 0.22)" />
+              <Text style={styles.accountLabel}>Rate the app</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={C.textTertiary} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.appRow}
+            onPress={() => onAccountPress('settings')}
+            activeOpacity={0.75}>
+            <View style={styles.accountLeft}>
+              <IconWell name="settings-outline" color={C.primary} well={C.primaryFill} />
+              <Text style={styles.accountLabel}>Settings</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={C.textTertiary} />
+          </TouchableOpacity>
         </View>
 
         {isUserLoggedin ? (
@@ -581,52 +686,61 @@ const PreferencesScreen = ({navigation}) => {
           </View>
         </View>
       </Modal>
-    </LinearGradient>
+    </View>
   );
 };
 
 const cardShadow = Platform.select({
   ios: {
-    shadowColor: '#2D3436',
-    shadowOffset: {width: 0, height: 6},
+    shadowColor: '#3A2E2A',
+    shadowOffset: {width: 0, height: 8},
     shadowOpacity: 0.06,
-    shadowRadius: 14,
+    shadowRadius: 16,
   },
   android: {elevation: 3},
 });
 
 const styles = StyleSheet.create({
-  root: {flex: 1},
+  root: {
+    flex: 1,
+    backgroundColor: C.background,
+  },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: H_PAD,
-    paddingBottom: 8,
-    paddingTop: 4,
+    paddingTop: 8,
+    paddingBottom: 12,
+    gap: 12,
   },
-  headerSpacer: {
-    width: 72,
+  headerText: {
+    flex: 1,
   },
   screenTitle: {
-    flex: 1,
     fontFamily: Fonts.bold,
-    fontSize: 22,
-    lineHeight: 28,
+    fontSize: 28,
+    lineHeight: 34,
+    letterSpacing: -0.4,
     color: C.text,
-    textAlign: 'center',
+  },
+  screenSub: {
+    marginTop: 2,
+    fontFamily: Fonts.regular,
+    fontSize: 13,
+    color: C.textMuted,
   },
   proBadge: {
     minWidth: 72,
-    height: 32,
-    borderRadius: 16,
-    paddingHorizontal: 10,
+    height: 34,
+    borderRadius: 17,
+    paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
+    gap: 5,
     backgroundColor: C.surface,
     borderWidth: 1.5,
-    borderColor: C.primary,
+    borderColor: C.primarySoft,
   },
   proBadgeActive: {
     backgroundColor: C.primary,
@@ -641,65 +755,60 @@ const styles = StyleSheet.create({
   proBadgeTextOn: {
     color: '#FFFFFF',
   },
+  freeBadge: {
+    borderColor: C.border,
+    backgroundColor: C.surfacePeach,
+  },
+  freeBadgeText: {
+    color: C.textMuted,
+  },
   content: {
     paddingHorizontal: H_PAD,
   },
-  card: {
+  profileCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: C.surface,
-    borderRadius: 18,
-    padding: CARD_PAD,
-    marginBottom: 10,
+    borderRadius: 22,
+    padding: 16,
+    marginBottom: 18,
+    borderWidth: 1,
+    borderColor: C.border,
     ...cardShadow,
   },
-  editCorner: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
-    zIndex: 2,
-  },
-  profileCenter: {
-    alignItems: 'center',
-    paddingTop: 2,
-    paddingBottom: 0,
-  },
   avatarGlow: {
-    marginBottom: 10,
-    borderRadius: 36,
+    marginRight: 14,
+    borderRadius: 32,
     position: 'relative',
-    ...Platform.select({
-      ios: {
-        shadowColor: C.primary,
-        shadowOffset: {width: 0, height: 6},
-        shadowOpacity: 0.24,
-        shadowRadius: 10,
-      },
-      android: {elevation: 4},
-    }),
   },
   avatar: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 58,
+    height: 58,
+    borderRadius: 29,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarLetter: {
     fontFamily: Fonts.bold,
-    fontSize: 26,
+    fontSize: 24,
     color: '#FFFFFF',
   },
   avatarProDot: {
     position: 'absolute',
     right: -2,
     bottom: -2,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
     backgroundColor: C.primary,
     borderWidth: 2,
     borderColor: C.surface,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  profileCopy: {
+    flex: 1,
+    minWidth: 0,
   },
   profileNameRow: {
     flexDirection: 'row',
@@ -707,6 +816,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   profileName: {
+    flexShrink: 1,
     fontFamily: Fonts.bold,
     fontSize: 18,
     lineHeight: 24,
@@ -731,167 +841,82 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     letterSpacing: 0.5,
   },
+  inlineFree: {
+    backgroundColor: C.surfacePeach,
+    borderWidth: 1,
+    borderColor: C.border,
+  },
+  inlineFreeText: {
+    color: C.textMuted,
+  },
   profileMeta: {
-    marginTop: 3,
+    marginTop: 2,
     fontFamily: Fonts.regular,
     fontSize: 12,
     lineHeight: 16,
     color: C.textMuted,
   },
-  cardHeaderRow: {
-    flexDirection: 'row',
+  editBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: C.primaryFill,
     alignItems: 'center',
-    gap: 6,
-    marginBottom: 10,
+    justifyContent: 'center',
+    marginLeft: 8,
   },
-  cardHeaderTitle: {
-    fontFamily: Fonts.bold,
-    fontSize: 14,
-    lineHeight: 18,
-    color: C.text,
+  sectionTitle: {
+    marginBottom: 8,
+    marginLeft: 4,
+    fontFamily: Fonts.semibold,
+    fontSize: 12,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    color: C.textMuted,
+  },
+  card: {
+    backgroundColor: C.surface,
+    borderRadius: 22,
+    padding: 16,
+    marginBottom: 18,
+    borderWidth: 1,
+    borderColor: C.border,
+    ...cardShadow,
+  },
+  listCard: {
+    backgroundColor: C.surface,
+    borderRadius: 22,
+    paddingHorizontal: 14,
+    paddingVertical: 4,
+    marginBottom: 18,
+    borderWidth: 1,
+    borderColor: C.border,
+    ...cardShadow,
   },
   fieldLabel: {
     fontFamily: Fonts.medium,
-    fontSize: 11,
-    lineHeight: 14,
+    fontSize: 12,
+    lineHeight: 16,
     color: C.textMuted,
     marginBottom: 8,
   },
-  partnerEmpty: {
-    alignItems: 'center',
-    marginBottom: 12,
-    paddingTop: 2,
-  },
-  slashWrap: {
-    width: 44,
-    height: 38,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 4,
-  },
-  slash: {
-    position: 'absolute',
-    width: 38,
-    height: 2,
-    borderRadius: 2,
-    backgroundColor: '#C5CCD6',
-    transform: [{rotate: '-32deg'}],
-  },
-  emptyTitle: {
-    fontFamily: Fonts.bold,
-    fontSize: 14,
-    color: C.text,
-    marginTop: 4,
-    marginBottom: 2,
-    textAlign: 'center',
-  },
-  emptySub: {
-    fontFamily: Fonts.regular,
-    fontSize: 12,
-    lineHeight: 17,
-    color: C.textMuted,
-    textAlign: 'center',
-  },
-  codeHint: {
-    fontFamily: Fonts.regular,
-    fontSize: 12,
-    lineHeight: 17,
-    color: C.textMuted,
-    textAlign: 'center',
-    marginBottom: 10,
-    paddingHorizontal: 2,
-  },
-  codeValue: {
-    fontFamily: Fonts.bold,
-    fontSize: 26,
-    lineHeight: 32,
-    letterSpacing: 3,
-    color: C.text,
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  copyRow: {
+  genderTrack: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    marginBottom: 12,
-  },
-  copyText: {
-    fontFamily: Fonts.semibold,
-    fontSize: 12,
-    color: C.primary,
-  },
-  dotsRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 5,
-    marginBottom: 6,
-  },
-  dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  dotActive: {
-    backgroundColor: C.primary,
-  },
-  dotIdle: {
-    backgroundColor: C.primarySoft,
-  },
-  waitingText: {
-    fontFamily: Fonts.regular,
-    fontSize: 11,
-    lineHeight: 15,
-    color: C.textMuted,
-    textAlign: 'center',
-    marginBottom: 12,
-  },
-  pillBtn: {
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: C.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pillBtnInner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  pillBtnText: {
-    fontFamily: Fonts.bold,
-    fontSize: 14,
-    color: '#FFFFFF',
-  },
-  linkRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingTop: 10,
-    paddingHorizontal: 2,
-  },
-  link: {
-    color: C.primary,
-    fontFamily: Fonts.semibold,
-    fontSize: 13,
-    paddingVertical: 4,
-  },
-  linkCenter: {
-    textAlign: 'center',
-    paddingTop: 10,
-  },
-  genderRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginBottom: 12,
+    backgroundColor: C.primaryMuted,
+    borderRadius: 16,
+    padding: 4,
+    gap: 4,
+    marginBottom: 16,
   },
   genderBtn: {
     flex: 1,
     height: 40,
-    borderRadius: 14,
-    backgroundColor: C.genderIdle,
+    borderRadius: 12,
+    backgroundColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
+    flexDirection: 'row',
+    gap: 6,
   },
   genderOn: {
     backgroundColor: C.primary,
@@ -899,7 +924,7 @@ const styles = StyleSheet.create({
   genderText: {
     fontFamily: Fonts.semibold,
     fontSize: 14,
-    color: C.genderIdleText,
+    color: C.text,
   },
   genderTextOn: {
     color: '#FFFFFF',
@@ -907,24 +932,26 @@ const styles = StyleSheet.create({
   chips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    marginHorizontal: -3,
+    gap: 8,
   },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 16,
+    paddingVertical: 8,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: C.chipBorder,
-    backgroundColor: C.surface,
-    marginHorizontal: 3,
-    marginBottom: 8,
+    borderColor: C.primarySoft,
+    backgroundColor: C.surfacePeach,
+  },
+  chipOn: {
+    backgroundColor: C.primary,
+    borderColor: C.primary,
   },
   chipLocked: {
-    backgroundColor: '#F5F7FA',
-    borderColor: '#E8EDF3',
+    backgroundColor: C.background,
+    borderColor: C.border,
   },
   chipText: {
     fontFamily: Fonts.semibold,
@@ -937,50 +964,91 @@ const styles = StyleSheet.create({
   chipLockedText: {
     color: C.textHint,
   },
-  styleScroll: {
-    paddingRight: 8,
-    paddingBottom: 2,
+  proStyleHead: {
+    marginTop: 16,
+    marginBottom: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  proStyleLabel: {
+    marginBottom: 0,
+  },
+  proStyleHint: {
+    fontFamily: Fonts.medium,
+    fontSize: 11,
+    color: C.primary,
+  },
+  lockedList: {
+    backgroundColor: C.surfacePeach,
+    borderRadius: 14,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: C.border,
+  },
+  lockedRow: {
+    minHeight: 40,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  lockedRowBorder: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: C.border,
+  },
+  lockedRowText: {
+    fontFamily: Fonts.semibold,
+    fontSize: 13,
+    color: C.textHint,
+  },
+  appCard: {
+    backgroundColor: C.surface,
+    borderRadius: 18,
+    paddingHorizontal: 12,
+    paddingVertical: 2,
+    marginBottom: 18,
+    borderWidth: 1,
+    borderColor: C.border,
+    ...cardShadow,
+  },
+  appRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 8,
+    gap: 10,
+  },
+  previewRow: {
+    flexDirection: 'row',
+    gap: PREVIEW_GAP,
   },
   previewCol: {
     width: PREVIEW_W,
-    marginRight: 10,
   },
   previewCard: {
     width: PREVIEW_W,
     height: PREVIEW_H,
-    backgroundColor: C.surface,
-    borderRadius: 16,
-    paddingTop: 14,
+    backgroundColor: C.surfacePeach,
+    borderRadius: 18,
+    paddingTop: 16,
     paddingHorizontal: 10,
     overflow: 'hidden',
     borderWidth: 1.5,
-    borderColor: 'transparent',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#2D3436',
-        shadowOffset: {width: 0, height: 3},
-        shadowOpacity: 0.07,
-        shadowRadius: 8,
-      },
-      android: {elevation: 2},
-    }),
+    borderColor: C.border,
+  },
+  previewDetailed: {
+    paddingBottom: 36,
   },
   previewActive: {
     borderColor: C.primary,
-    ...Platform.select({
-      ios: {
-        shadowColor: C.primary,
-        shadowOffset: {width: 0, height: 6},
-        shadowOpacity: 0.18,
-        shadowRadius: 10,
-      },
-      android: {elevation: 4},
-    }),
+    backgroundColor: C.surface,
   },
   previewSimple: {
     alignItems: 'center',
     justifyContent: 'center',
     paddingTop: 0,
+    paddingBottom: 8,
   },
   previewName: {
     fontFamily: Fonts.bold,
@@ -989,6 +1057,27 @@ const styles = StyleSheet.create({
     color: C.text,
     textAlign: 'center',
     marginBottom: 4,
+  },
+  previewNameSimple: {
+    fontFamily: Fonts.bold,
+    fontSize: 22,
+    lineHeight: 26,
+    color: C.text,
+    textAlign: 'center',
+    marginBottom: 6,
+  },
+  previewSimpleBadge: {
+    backgroundColor: C.primaryFill,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    marginBottom: 10,
+  },
+  previewSimpleBadgeText: {
+    fontFamily: Fonts.semibold,
+    fontSize: 10,
+    color: C.primary,
+    letterSpacing: 0.3,
   },
   previewPronRow: {
     flexDirection: 'row',
@@ -1008,7 +1097,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     paddingHorizontal: 8,
     paddingVertical: 3,
-    marginBottom: 6,
+    marginBottom: 8,
   },
   previewBadgeText: {
     color: '#FFF',
@@ -1021,12 +1110,13 @@ const styles = StyleSheet.create({
     lineHeight: 14,
     color: C.textMuted,
     textAlign: 'center',
-    paddingHorizontal: 2,
+    paddingHorizontal: 4,
   },
   previewMeaningSimple: {
-    marginTop: 6,
+    marginTop: 2,
     fontFamily: Fonts.regular,
     fontSize: 12,
+    lineHeight: 16,
     color: C.textMuted,
     textAlign: 'center',
   },
@@ -1035,7 +1125,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    height: 36,
+    height: 34,
     overflow: 'hidden',
   },
   waveBack: {
@@ -1043,17 +1133,18 @@ const styles = StyleSheet.create({
     left: -20,
     right: -10,
     bottom: 0,
-    height: 28,
+    height: 26,
     borderTopLeftRadius: 60,
     borderTopRightRadius: 40,
-    backgroundColor: '#FFD4D4',
+    backgroundColor: C.primarySoft,
+    opacity: 0.55,
   },
   waveFront: {
     position: 'absolute',
     left: -30,
     right: 20,
     bottom: 0,
-    height: 20,
+    height: 18,
     borderTopLeftRadius: 50,
     borderTopRightRadius: 30,
     backgroundColor: C.primary,
@@ -1064,7 +1155,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    marginTop: 8,
+    marginTop: 10,
   },
   checkOn: {
     width: 16,
@@ -1079,7 +1170,7 @@ const styles = StyleSheet.create({
     height: 16,
     borderRadius: 8,
     borderWidth: 1.5,
-    borderColor: C.border,
+    borderColor: C.primarySoft,
   },
   styleName: {
     fontFamily: Fonts.semibold,
@@ -1093,36 +1184,50 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 11,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#EEF1F5',
+    paddingVertical: 12,
+    gap: 10,
   },
-  accountRowLast: {
-    borderBottomWidth: 0,
-    paddingBottom: 0,
+  accountRowBorder: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: C.border,
   },
   accountLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
+    flex: 1,
+    minWidth: 0,
+  },
+  accountCopy: {
+    flex: 1,
+    minWidth: 0,
+  },
+  iconWell: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   accountLabel: {
     fontFamily: Fonts.semibold,
-    fontSize: 13,
+    fontSize: 14,
     color: C.text,
+  },
+  accountHint: {
+    marginTop: 1,
+    fontFamily: Fonts.regular,
+    fontSize: 12,
+    lineHeight: 16,
+    color: C.textMuted,
   },
   accountEmail: {
     marginTop: 2,
     fontFamily: Fonts.regular,
-    fontSize: 11,
+    fontSize: 12,
     color: C.textMuted,
   },
-  accountRowStatic: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: C.border,
-  },
   logoutBtn: {
-    marginTop: 4,
     marginBottom: 8,
     minHeight: 52,
     borderRadius: 16,
@@ -1141,7 +1246,7 @@ const styles = StyleSheet.create({
     color: C.primary,
   },
   versionLabel: {
-    marginTop: 18,
+    marginTop: 4,
     marginBottom: 8,
     textAlign: 'center',
     fontFamily: Fonts.medium,
@@ -1150,7 +1255,7 @@ const styles = StyleSheet.create({
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(44,51,64,0.4)',
+    backgroundColor: 'rgba(58,46,42,0.4)',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
@@ -1158,9 +1263,9 @@ const styles = StyleSheet.create({
   modalCard: {
     width: '100%',
     backgroundColor: C.surface,
-    borderRadius: 18,
+    borderRadius: 20,
     paddingTop: 18,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingBottom: 4,
   },
   modalTitle: {
@@ -1179,14 +1284,14 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontFamily: Fonts.bold,
     textAlign: 'center',
-    letterSpacing: 2,
     color: C.text,
     marginBottom: 12,
+    backgroundColor: C.surfacePeach,
   },
   modalActions: {
     flexDirection: 'row',
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#EEF1F5',
+    borderTopColor: C.border,
   },
   modalBtn: {
     flex: 1,

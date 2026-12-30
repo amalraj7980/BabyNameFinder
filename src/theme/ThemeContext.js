@@ -36,11 +36,10 @@ export const ThemeProvider = ({children}) => {
     let mounted = true;
     (async () => {
       try {
-        const stored = await AsyncStorage.getItem(STORAGE_KEY);
-        const next = stored === 'dark' ? 'dark' : 'light';
+        await AsyncStorage.setItem(STORAGE_KEY, 'light');
         if (mounted) {
-          applyColors(next);
-          setMode(next);
+          applyColors('light');
+          setMode('light');
         }
       } catch (e) {
         applyColors('light');

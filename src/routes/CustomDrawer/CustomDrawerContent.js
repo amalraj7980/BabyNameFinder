@@ -7,7 +7,6 @@ import {
   Image,
   StyleSheet,
   ScrollView,
-  Alert,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import AntDesign from 'react-native-vector-icons/AntDesign';
@@ -18,6 +17,7 @@ import {Svg, Path} from 'react-native-svg';
 import {AuthContext} from '../../context/AuthContext';
 import {AppContext} from '../../context/AppContext';
 import CustomPopup from '../../components/CustomPopup';
+import {showAppAlert} from '../../components/AppAlert';
 import Share from 'react-native-share';
 import {likedNamesCollection, dislikedNamesCollection} from '../../firebase/firestore';
 import {getLikeDislikeCount} from '../../api';
@@ -66,12 +66,14 @@ const CustomDrawerContent = ({navigation}) => {
   };
 
   const showLogoutPrompt = () => {
-    Alert.alert(
-      locale?.alert?.logout?.title,
-      locale?.alert?.logout?.description,
+    showAppAlert(
+      locale?.alert?.logout?.title || 'Log out',
+      locale?.alert?.logout?.description ||
+        'You will return to guest mode. Cloud favorites stay on your account.',
       [
         {
           text: 'No',
+          style: 'cancel',
           onPress: () => {},
         },
         {

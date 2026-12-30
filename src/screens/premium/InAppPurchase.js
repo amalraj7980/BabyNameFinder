@@ -1,7 +1,6 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Animated,
   Linking,
   Platform,
@@ -20,6 +19,7 @@ import {getTabBarStyle} from '../../routes/tabBarStyles';
 import {PRIVACY_POLICY_URL, TERMS_OF_USE_URL} from '../../constants/appInfo';
 import {usePurchase} from '../../hooks/usePurchase';
 import {restoreResultMessage} from '../../utils/recoverOwnedPurchase';
+import {showAppAlert} from '../../components/AppAlert';
 import styles from './premiumScreenStyles';
 
 const FEATURES = [
@@ -101,7 +101,7 @@ const Radio = ({active}) => (
 
 const openLegalUrl = (title, url) => {
   Linking.openURL(url).catch(() => {
-    Alert.alert(title, url);
+    showAppAlert(title, url);
   });
 };
 
@@ -179,15 +179,15 @@ const InAppPurchase = ({navigation}) => {
       return;
     }
     if (result?.status === 'cancelled') {
-      Alert.alert('Purchase cancelled', 'No charge was made.');
+      showAppAlert('Purchase cancelled', 'No charge was made.');
       return;
     }
     if (result?.status === 'failed') {
-      Alert.alert('Purchase failed', result.message || 'Please try again.');
+      showAppAlert('Purchase failed', result.message || 'Please try again.');
       return;
     }
     if (result?.status === 'pending') {
-      Alert.alert(
+      showAppAlert(
         'Purchase pending',
         'Pro unlocks after Google Play confirms payment.',
       );
@@ -200,12 +200,12 @@ const InAppPurchase = ({navigation}) => {
     }
     if (isPremium) {
       awaitingPurchaseSuccess.current = false;
-      Alert.alert('Pro unlocked', 'Your purchase is verified and Pro is now active.');
+      showAppAlert('Pro unlocked', 'Your purchase is verified and Pro is now active.');
       return;
     }
     if (status === 'pending') {
       awaitingPurchaseSuccess.current = false;
-      Alert.alert(
+      showAppAlert(
         'Purchase pending',
         'Pro unlocks after Google Play confirms payment.',
       );
@@ -215,7 +215,7 @@ const InAppPurchase = ({navigation}) => {
   const onRestore = useCallback(async () => {
     const result = await restore();
     const message = restoreResultMessage(result);
-    Alert.alert(message.ok ? 'Restored' : 'Restore', message.text);
+    showAppAlert(message.ok ? 'Restored' : 'Restore', message.text);
   }, [restore]);
 
   const bottomPad = Math.max(insets.bottom, Platform.OS === 'android' ? 16 : 12);
@@ -458,7 +458,7 @@ const InAppPurchase = ({navigation}) => {
               style={styles.manageBtn}
               onPress={() => {
                 manageSubscription().catch(() => {
-                  Alert.alert(
+                  showAppAlert(
                     'Manage subscription',
                     'Open Google Play subscriptions to manage or cancel.',
                   );

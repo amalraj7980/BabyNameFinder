@@ -8,10 +8,46 @@ import {
   Pressable,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
-import {Colors, Fonts} from '../styles';
+import {Fonts} from '../styles';
+import {DesignTokens as T} from '../theme/designTokens';
+
+const C = T.colors;
+
+const TYPE_META = {
+  exit: {
+    icon: 'log-out-outline',
+    iconBg: C.primaryFill,
+    iconColor: C.primary,
+  },
+  logout: {
+    icon: 'log-out-outline',
+    iconBg: C.primaryFill,
+    iconColor: C.primary,
+  },
+  success: {
+    icon: 'checkmark-circle-outline',
+    iconBg: C.successSoft,
+    iconColor: C.success,
+  },
+  error: {
+    icon: 'alert-circle-outline',
+    iconBg: 'rgba(255, 59, 48, 0.1)',
+    iconColor: C.error,
+  },
+  confirm: {
+    icon: 'help-circle-outline',
+    iconBg: C.primaryFill,
+    iconColor: C.primary,
+  },
+  default: {
+    icon: 'information-circle-outline',
+    iconBg: C.primaryFill,
+    iconColor: C.primary,
+  },
+};
 
 /**
- * CareerMate-style confirmation modal (exit / generic confirm).
+ * App confirmation / alert modal. Used for exit, logout, and in-app messages.
  */
 const ConfirmationModal = ({
   visible,
@@ -24,12 +60,8 @@ const ConfirmationModal = ({
   onClose,
   type = 'default',
 }) => {
+  const meta = TYPE_META[type] || TYPE_META.default;
   const isExit = type === 'exit';
-  const iconName = isExit ? 'log-out-outline' : 'alert-circle-outline';
-  const iconBg = isExit
-    ? 'rgba(200, 90, 110, 0.12)'
-    : 'rgba(95, 168, 160, 0.12)';
-  const iconColor = isExit ? Colors.primary : Colors.Boy;
 
   return (
     <Modal
@@ -40,8 +72,8 @@ const ConfirmationModal = ({
       <View style={styles.root}>
         <Pressable style={styles.backdrop} onPress={onClose || onSecondary} />
         <View style={styles.card}>
-          <View style={[styles.iconWrap, {backgroundColor: iconBg}]}>
-            <Ionicons name={iconName} size={28} color={iconColor} />
+          <View style={[styles.iconWrap, {backgroundColor: meta.iconBg}]}>
+            <Ionicons name={meta.icon} size={28} color={meta.iconColor} />
           </View>
 
           {title ? <Text style={styles.title}>{title}</Text> : null}
@@ -54,7 +86,7 @@ const ConfirmationModal = ({
               <Ionicons
                 name="shield-checkmark-outline"
                 size={18}
-                color={Colors.Boy}
+                color="#3E8F62"
               />
               <Text style={styles.infoText}>
                 Your likes and account stay saved on this device.
@@ -91,17 +123,19 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(15, 23, 42, 0.55)',
+    backgroundColor: 'rgba(58, 46, 42, 0.45)',
   },
   card: {
     width: '88%',
     maxWidth: 380,
-    backgroundColor: Colors.WHITE,
+    backgroundColor: C.surface,
     borderRadius: 24,
     paddingHorizontal: 22,
     paddingTop: 22,
     paddingBottom: 20,
     zIndex: 2,
+    borderWidth: 1,
+    borderColor: C.border,
   },
   iconWrap: {
     width: 64,
@@ -115,7 +149,7 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: Fonts.bold,
     fontSize: 20,
-    color: Colors.textGray,
+    color: C.text,
     textAlign: 'center',
     marginBottom: 8,
   },
@@ -123,7 +157,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.regular,
     fontSize: 14,
     lineHeight: 20,
-    color: Colors.textLight,
+    color: C.textMuted,
     textAlign: 'center',
     marginBottom: 14,
   },
@@ -131,7 +165,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: Colors.statusGreenLight,
+    backgroundColor: 'rgba(152, 216, 170, 0.18)',
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -141,12 +175,11 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: Fonts.medium,
     fontSize: 12,
-    color: Colors.textGray,
-    marginLeft: 8,
+    color: C.text,
   },
   primaryBtn: {
-    backgroundColor: Colors.primary,
-    borderRadius: 12,
+    backgroundColor: C.primary,
+    borderRadius: 14,
     minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
@@ -155,20 +188,21 @@ const styles = StyleSheet.create({
   primaryText: {
     fontFamily: Fonts.semibold,
     fontSize: 16,
-    color: Colors.WHITE,
+    color: '#FFFFFF',
   },
   secondaryBtn: {
-    borderRadius: 12,
+    borderRadius: 14,
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: Colors.lightGray,
+    borderColor: C.border,
+    backgroundColor: C.surfacePeach,
   },
   secondaryText: {
     fontFamily: Fonts.medium,
     fontSize: 15,
-    color: Colors.textGray,
+    color: C.text,
   },
 });
 
