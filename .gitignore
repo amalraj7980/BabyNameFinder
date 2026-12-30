@@ -54,6 +54,7 @@ project.xcworkspace
 .env
 .env.*
 !.env.example
+!functions/.env.example
 src/config/env.runtime.js
 google-services.json.bak
 GoogleService-Info.plist.bak
@@ -66,6 +67,10 @@ Thumbs.db
 *.swp
 *.swo
 *~
+
+# Cloud Functions
+functions/node_modules/
+functions/lib/
 
 # Tests / coverage
 coverage/

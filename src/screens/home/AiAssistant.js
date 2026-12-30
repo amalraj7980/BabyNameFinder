@@ -36,6 +36,7 @@ import {
 } from '../../services/gemini/babyNameAi.service';
 import {BABY_NAME_AI_STARTER_PROMPTS} from '../../services/gemini/babyNameAiSystem';
 import {isGeminiConfigured} from '../../config/gemini';
+import {speakNamePronunciation} from '../../services/speakPronunciation';
 
 const C = T.colors;
 
@@ -47,6 +48,19 @@ const TOPIC_CHIPS = [
   {label: 'Letter', icon: 'text-outline'},
   {label: 'Siblings', icon: 'people-outline'},
 ];
+
+const genderTone = gender => {
+  if (gender === 'boy') {
+    return {bg: 'rgba(94,194,215,0.16)', color: '#2F7F90', label: 'Boy'};
+  }
+  if (gender === 'girl') {
+    return {bg: C.soft, color: C.primary, label: 'Girl'};
+  }
+  if (gender === 'unisex') {
+    return {bg: 'rgba(152,216,170,0.22)', color: '#3E7A4C', label: 'Unisex'};
+  }
+  return null;
+};
 
 const ThinkingDots = () => {
   const a = useRef(new Animated.Value(0)).current;
@@ -98,6 +112,109 @@ const ThinkingDots = () => {
       <Animated.View style={[styles.dot, dotStyle(a)]} />
       <Animated.View style={[styles.dot, dotStyle(b)]} />
       <Animated.View style={[styles.dot, dotStyle(c)]} />
+    </View>
+  );
+};
+
+const NameSuggestionCard = ({item, index}) => {
+  const tone = genderTone(item.gender);
+  const playPronunciation = () => {
+    void speakNamePronunciation(item.name, item.pronunciation);
+  };
+
+  return (
+    <View style={styles.nameCard}>
+      <View style={styles.nameCardTop}>
+        <View style={styles.nameIndex}>
+          <Text style={styles.nameIndexText}>{index + 1}</Text>
+        </View>
+        <View style={styles.nameTitleCol}>
+          <Text style={styles.nameTitle}>{item.name}</Text>
+          <TouchableOpacity
+            style={styles.playBtn}
+            onPress={playPronunciation}
+            activeOpacity={0.82}
+            hitSlop={{top: 6, bottom: 6, left: 6, right: 6}}
+            accessibilityRole="button"
+            accessibilityLabel={`Play pronunciation of ${item.name}`}>
+            <View style={styles.playIconWrap}>
+              <Ionicons name="play" size={12} color="#FFFFFF" />
+            </View>
+            <Text style={styles.playBtnText}>
+              {item.pronunciation ? `Play  ${item.pronunciation}` : 'Play name'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+        {tone ? (
+          <View style={[styles.genderPill, {backgroundColor: tone.bg}]}>
+            <Text style={[styles.genderPillText, {color: tone.color}]}>
+              {tone.label}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+
+      {item.meaning ? (
+        <View style={styles.meaningBlock}>
+          <Text style={styles.metaLabel}>Meaning</Text>
+          <Text style={styles.meaningText}>{item.meaning}</Text>
+        </View>
+      ) : null}
+
+      {item.origin ? (
+        <View style={styles.metaRow}>
+          <View style={styles.metaChip}>
+            <Ionicons name="globe-outline" size={12} color={C.primary} />
+            <Text style={styles.metaChipText}>{item.origin}</Text>
+          </View>
+        </View>
+      ) : null}
+
+      {item.note ? <Text style={styles.noteText}>{item.note}</Text> : null}
+    </View>
+  );
+};
+
+const AssistantMessageBody = ({item, onFollowUp, disabled}) => {
+  const structured = item.structured;
+  if (!structured) {
+    return <Text style={[styles.bubbleText, styles.bubbleTextAi]}>{item.content}</Text>;
+  }
+
+  return (
+    <View style={styles.structuredWrap}>
+      {structured.intro ? (
+        <Text style={[styles.bubbleText, styles.bubbleTextAi]}>{structured.intro}</Text>
+      ) : null}
+
+      {structured.names?.length ? (
+        <View style={styles.nameList}>
+          {structured.names.map((nameItem, index) => (
+            <NameSuggestionCard
+              key={`${item.id}_${nameItem.name}_${index}`}
+              item={nameItem}
+              index={index}
+            />
+          ))}
+        </View>
+      ) : null}
+
+      {structured.closing ? (
+        <Text style={styles.closingText}>{structured.closing}</Text>
+      ) : null}
+
+      {structured.followUp ? (
+        <TouchableOpacity
+          style={styles.followUpChip}
+          onPress={() => onFollowUp?.(structured.followUp)}
+          disabled={disabled}
+          activeOpacity={0.88}
+          accessibilityRole="button"
+          accessibilityLabel={structured.followUp}>
+          <Ionicons name="chatbubble-ellipses-outline" size={14} color={C.primary} />
+          <Text style={styles.followUpText}>{structured.followUp}</Text>
+        </TouchableOpacity>
+      ) : null}
     </View>
   );
 };
@@ -161,7 +278,7 @@ const AiAssistant = ({navigation}) => {
 
       try {
         if (!isGeminiConfigured()) {
-          throw new Error('Gemini API key is not configured');
+          throw new Error('AI is not configured');
         }
         const assistantMessage = await sendBabyNameChatMessage({
           messages: nextMessages,
@@ -193,35 +310,42 @@ const AiAssistant = ({navigation}) => {
 
   const canSend = Boolean(input.trim()) && !loading;
 
-  const renderMessage = useCallback(({item}) => {
-    const isUser = item.role === 'user';
-    return (
-      <View
-        style={[
-          styles.msgRow,
-          isUser ? styles.msgRowUser : styles.msgRowAi,
-        ]}>
-        {!isUser ? (
-          <View style={styles.aiAvatar}>
-            <Ionicons name="sparkles" size={14} color={C.primary} />
-          </View>
-        ) : null}
+  const renderMessage = useCallback(
+    ({item}) => {
+      const isUser = item.role === 'user';
+      return (
         <View
           style={[
-            styles.bubble,
-            isUser ? styles.bubbleUser : styles.bubbleAi,
+            styles.msgRow,
+            isUser ? styles.msgRowUser : styles.msgRowAi,
           ]}>
-          <Text
+          {!isUser ? (
+            <View style={styles.aiAvatar}>
+              <Ionicons name="sparkles" size={14} color={C.primary} />
+            </View>
+          ) : null}
+          <View
             style={[
-              styles.bubbleText,
-              isUser ? styles.bubbleTextUser : styles.bubbleTextAi,
+              styles.bubble,
+              isUser ? styles.bubbleUser : styles.bubbleAi,
             ]}>
-            {item.content}
-          </Text>
+            {isUser ? (
+              <Text style={[styles.bubbleText, styles.bubbleTextUser]}>
+                {item.content}
+              </Text>
+            ) : (
+              <AssistantMessageBody
+                item={item}
+                onFollowUp={sendText}
+                disabled={loading}
+              />
+            )}
+          </View>
         </View>
-      </View>
-    );
-  }, []);
+      );
+    },
+    [loading, sendText],
+  );
 
   const listHeader = useMemo(() => {
     if (messages.length > 0) {
@@ -238,9 +362,11 @@ const AiAssistant = ({navigation}) => {
             <Ionicons name="sparkles" size={28} color="#FFFFFF" />
           </LinearGradient>
         </View>
+        <Text style={styles.emptyEyebrow}>Personal naming guide</Text>
         <Text style={styles.emptyTitle}>Baby Name Assistant</Text>
         <Text style={styles.emptySub}>
           Ask for names by gender, meaning, origin, style, or sibling match.
+          Replies include clear meanings and easy-to-scan name cards.
         </Text>
 
         <View style={styles.topicWrap}>
@@ -288,7 +414,7 @@ const AiAssistant = ({navigation}) => {
         </View>
         <View style={[styles.bubble, styles.bubbleAi, styles.thinkingBubble]}>
           <ThinkingDots />
-          <Text style={styles.thinkingText}>AI is thinking…</Text>
+          <Text style={styles.thinkingText}>Finding thoughtful name ideas…</Text>
         </View>
       </View>
     );
@@ -324,7 +450,7 @@ const AiAssistant = ({navigation}) => {
             </View>
             <View style={styles.headerTextCol}>
               <Text style={styles.headerTitle}>Baby Name AI</Text>
-              <Text style={styles.headerSub}>Find the perfect name with AI</Text>
+              <Text style={styles.headerSub}>Meanings, origins, and name ideas</Text>
             </View>
           </View>
 
@@ -372,7 +498,7 @@ const AiAssistant = ({navigation}) => {
                 style={styles.input}
                 value={input}
                 onChangeText={setInput}
-                placeholder="Ask about baby names…"
+                placeholder="Ask about a name or meaning…"
                 placeholderTextColor={C.muted}
                 editable={!loading}
                 multiline
@@ -431,7 +557,7 @@ const styles = StyleSheet.create({
     width: 190,
     height: 190,
     borderRadius: 95,
-    backgroundColor: 'rgba(255,107,107,0.12)',
+    backgroundColor: 'rgba(193,123,116,0.14)',
   },
   blobBlue: {
     position: 'absolute',
@@ -525,7 +651,7 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
   },
   heroIconOuter: {
-    marginBottom: 14,
+    marginBottom: 12,
     ...Platform.select({
       ios: {
         shadowColor: C.primary,
@@ -543,9 +669,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  emptyEyebrow: {
+    fontFamily: Fonts.semibold,
+    fontSize: 11,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    color: C.primary,
+    marginBottom: 6,
+  },
   emptyTitle: {
     fontFamily: Fonts.bold,
-    fontSize: 22,
+    fontSize: 24,
     color: C.text,
     marginBottom: 6,
     textAlign: 'center',
@@ -556,7 +690,7 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     color: C.muted,
     textAlign: 'center',
-    paddingHorizontal: 18,
+    paddingHorizontal: 12,
     marginBottom: 16,
   },
   topicWrap: {
@@ -625,7 +759,7 @@ const styles = StyleSheet.create({
   },
   msgRow: {
     marginBottom: 12,
-    maxWidth: '90%',
+    maxWidth: '92%',
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: 8,
@@ -636,7 +770,7 @@ const styles = StyleSheet.create({
   msgRowAi: {
     alignSelf: 'flex-start',
     marginBottom: 12,
-    maxWidth: '92%',
+    maxWidth: '96%',
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: 8,
@@ -651,18 +785,18 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   bubble: {
-    borderRadius: 18,
+    borderRadius: 20,
     paddingHorizontal: 14,
-    paddingVertical: 11,
+    paddingVertical: 12,
   },
   bubbleUser: {
     backgroundColor: C.primary,
-    borderBottomRightRadius: 5,
+    borderBottomRightRadius: 6,
   },
   bubbleAi: {
     flexShrink: 1,
     backgroundColor: C.surface,
-    borderBottomLeftRadius: 5,
+    borderBottomLeftRadius: 6,
     borderWidth: 1,
     borderColor: C.border,
     ...softShadow,
@@ -676,6 +810,153 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   bubbleTextAi: {
+    color: C.text,
+  },
+  structuredWrap: {
+    gap: 10,
+  },
+  nameList: {
+    gap: 8,
+  },
+  nameCard: {
+    backgroundColor: C.bg,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: C.border,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+  },
+  nameCardTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  nameIndex: {
+    width: 24,
+    height: 24,
+    borderRadius: 8,
+    backgroundColor: C.soft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  nameIndexText: {
+    fontFamily: Fonts.bold,
+    fontSize: 11,
+    color: C.primary,
+  },
+  nameTitleCol: {
+    flex: 1,
+  },
+  nameTitle: {
+    fontFamily: Fonts.bold,
+    fontSize: 17,
+    color: C.text,
+  },
+  playBtn: {
+    marginTop: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 7,
+    backgroundColor: C.soft,
+    borderWidth: 1,
+    borderColor: C.border,
+    borderRadius: 999,
+    paddingVertical: 6,
+    paddingLeft: 6,
+    paddingRight: 10,
+    minHeight: 32,
+  },
+  playIconWrap: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: C.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  playBtnText: {
+    fontFamily: Fonts.semibold,
+    fontSize: 12,
+    color: C.primary,
+  },
+  genderPill: {
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  genderPillText: {
+    fontFamily: Fonts.semibold,
+    fontSize: 10,
+    letterSpacing: 0.3,
+    textTransform: 'uppercase',
+  },
+  meaningBlock: {
+    marginTop: 10,
+  },
+  metaLabel: {
+    fontFamily: Fonts.semibold,
+    fontSize: 10,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    color: C.primary,
+    marginBottom: 3,
+  },
+  meaningText: {
+    fontFamily: Fonts.medium,
+    fontSize: 14,
+    lineHeight: 20,
+    color: C.text,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 8,
+  },
+  metaChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: C.surface,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderWidth: 1,
+    borderColor: C.border,
+  },
+  metaChipText: {
+    fontFamily: Fonts.medium,
+    fontSize: 11,
+    color: C.muted,
+  },
+  noteText: {
+    marginTop: 8,
+    fontFamily: Fonts.regular,
+    fontSize: 12,
+    lineHeight: 17,
+    color: C.muted,
+  },
+  closingText: {
+    fontFamily: Fonts.regular,
+    fontSize: 13,
+    lineHeight: 19,
+    color: C.muted,
+  },
+  followUpChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: C.soft,
+    borderRadius: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+  },
+  followUpText: {
+    flex: 1,
+    fontFamily: Fonts.medium,
+    fontSize: 13,
+    lineHeight: 18,
     color: C.text,
   },
   thinkingBubble: {
@@ -708,7 +989,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     backgroundColor: C.soft,
     borderWidth: 1,
-    borderColor: 'rgba(255,107,107,0.22)',
+    borderColor: 'rgba(193,123,116,0.28)',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -738,7 +1019,7 @@ const styles = StyleSheet.create({
     ...softShadow,
   },
   composerCardFocused: {
-    borderColor: 'rgba(255,107,107,0.45)',
+    borderColor: 'rgba(193,123,116,0.5)',
   },
   input: {
     flex: 1,

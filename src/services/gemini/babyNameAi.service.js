@@ -1,71 +1,24 @@
 /**
- * Baby Name AI — Gemini chat service (CareerMate-style client call).
- * UI must call this layer; do not fetch Gemini from components.
+ * Baby Name AI — chat service.
+ * Calls the authenticated Cloud Function proxy. The Gemini API key never
+ * leaves Firebase Secrets / the function runtime.
  */
 import NetInfo from '@react-native-community/netinfo';
+import {GEMINI_PROXY_URL, isGeminiConfigured} from '../../config/gemini';
+import {getCurrentUser} from '../../firebase/auth';
+import {ensureFirebaseSession} from '../auth.service';
+import {fetchAllBabyNames} from '../babyNames.service';
 import {
-  GEMINI_API_KEY,
-  GEMINI_MODEL_FALLBACKS,
-  isGeminiConfigured,
-} from '../../config/gemini';
-import {BABY_NAME_AI_SYSTEM_INSTRUCTION} from './babyNameAiSystem';
+  parseAssistantReply,
+  sanitizeAssistantText,
+  formatAssistantPlainText,
+} from './babyNameAiParse';
 
-const API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 const MAX_HISTORY_TURNS = 16;
-const REQUEST_TIMEOUT_MS = 45000;
-
-const isRetryable = message => {
-  const msg = String(message || '').toLowerCase();
-  return (
-    msg.includes('not found') ||
-    msg.includes('404') ||
-    msg.includes('429') ||
-    msg.includes('quota') ||
-    msg.includes('resource_exhausted') ||
-    msg.includes('unavailable') ||
-    msg.includes('503')
-  );
-};
+const REQUEST_TIMEOUT_MS = 100000;
 
 const createMessageId = () =>
   `msg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
-
-/**
- * Clean Gemini markdown so chat shows plain, readable text.
- */
-export const sanitizeAssistantText = raw => {
-  let text = String(raw || '');
-
-  // Remove fenced code blocks wrappers if any
-  text = text.replace(/```[\s\S]*?```/g, block =>
-    block.replace(/```[a-zA-Z]*\n?/g, '').replace(/```/g, ''),
-  );
-
-  // Headings / bold / italic / strikethrough
-  text = text.replace(/^#{1,6}\s+/gm, '');
-  text = text.replace(/\*\*\*(.*?)\*\*\*/g, '$1');
-  text = text.replace(/\*\*(.*?)\*\*/g, '$1');
-  text = text.replace(/__(.*?)__/g, '$1');
-  text = text.replace(/~~(.*?)~~/g, '$1');
-  text = text.replace(/(^|[^\w])\*(.*?)\*(?=[^\w]|$)/g, '$1$2');
-  text = text.replace(/(^|[^\w])_(.*?)_(?=[^\w]|$)/g, '$1$2');
-  text = text.replace(/`([^`]+)`/g, '$1');
-
-  // Markdown bullets → numbered/plain lines
-  text = text.replace(/^\s*[-*•]\s+/gm, '');
-  text = text.replace(/^\s*\d+[.)]\s*\*+\s*/gm, match =>
-    match.replace(/\*+/g, ''),
-  );
-
-  // Leftover decorative asterisks / underscore runs
-  text = text.replace(/\*{1,}/g, '');
-  text = text.replace(/_{3,}/g, '');
-
-  // Tidy whitespace
-  text = text.replace(/[ \t]+\n/g, '\n');
-  text = text.replace(/\n{3,}/g, '\n\n');
-  return text.trim();
-};
 
 /**
  * Map UI chat messages → Gemini contents (roles: user | model).
@@ -89,32 +42,29 @@ export const toGeminiContents = (messages = []) => {
 export const getBabyNameAiErrorMessage = error => {
   const msg = error instanceof Error ? error.message : String(error || '');
   const lower = msg.toLowerCase();
+  const status = error && typeof error.status === 'number' ? error.status : 0;
 
   if (
     lower.includes('network') ||
     lower.includes('offline') ||
     lower.includes('internet') ||
     lower.includes('failed to fetch') ||
-    lower.includes('timeout')
+    lower.includes('timeout') ||
+    lower.includes('could not reach')
   ) {
     return 'Please check your internet connection and try again.';
   }
+  if (status === 401 || lower.includes('sign in')) {
+    return 'Please sign in to use AI.';
+  }
   if (lower.includes('not configured') || lower.includes('missing')) {
-    return 'AI is not configured yet. Add GEMINI_API_KEY to your .env file and restart Metro.';
+    return 'AI is not available right now. Please try again later.';
   }
-  if (
-    lower.includes('api_key_invalid') ||
-    lower.includes('api key not valid') ||
-    lower.includes('permission_denied')
-  ) {
-    return 'Sorry, I couldn\'t generate a response right now. Please try again.';
-  }
-  if (
-    lower.includes('429') ||
-    lower.includes('quota') ||
-    lower.includes('resource_exhausted')
-  ) {
+  if (status === 429 || lower.includes('quota') || lower.includes('resource_exhausted')) {
     return 'Sorry, I couldn\'t generate a response right now. Please try again in a moment.';
+  }
+  if (status === 503 || lower.includes('temporarily unavailable')) {
+    return 'AI is temporarily unavailable. Please try again shortly.';
   }
   if (lower.includes('safety') || lower.includes('blocked')) {
     return 'Sorry, I couldn\'t generate a response for that request. Try asking about baby names another way.';
@@ -124,6 +74,13 @@ export const getBabyNameAiErrorMessage = error => {
   }
   return 'Sorry, I couldn\'t generate a response right now. Please try again.';
 };
+
+class BabyNameAiHttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
 
 const fetchWithTimeout = async (url, options, timeoutMs = REQUEST_TIMEOUT_MS) => {
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -151,26 +108,22 @@ const fetchWithTimeout = async (url, options, timeoutMs = REQUEST_TIMEOUT_MS) =>
   }
 };
 
-async function callModel(modelName, contents) {
-  const response = await fetchWithTimeout(
-    `${API_BASE}/${modelName}:generateContent?key=${GEMINI_API_KEY}`,
-    {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({
-        system_instruction: {
-          parts: [{text: BABY_NAME_AI_SYSTEM_INSTRUCTION}],
-        },
-        contents,
-        generationConfig: {
-          temperature: 0.55,
-          topP: 0.9,
-          topK: 40,
-          maxOutputTokens: 1200,
-        },
-      }),
+async function callProxy(contents) {
+  await ensureFirebaseSession();
+  const user = getCurrentUser();
+  if (!user) {
+    throw new BabyNameAiHttpError(401, 'Please sign in to use AI.');
+  }
+
+  const idToken = await user.getIdToken();
+  const response = await fetchWithTimeout(GEMINI_PROXY_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${idToken}`,
     },
-  );
+    body: JSON.stringify({contents}),
+  });
 
   let data = null;
   try {
@@ -180,9 +133,9 @@ async function callModel(modelName, contents) {
   }
 
   if (!response.ok || data?.error) {
-    throw new Error(
-      data?.error?.message ||
-        `${response.status} ${data?.error?.status || ''}`.trim(),
+    throw new BabyNameAiHttpError(
+      response.status,
+      data?.error?.message || `${response.status}`.trim(),
     );
   }
 
@@ -193,11 +146,82 @@ async function callModel(modelName, contents) {
   }
 
   const text =
-    candidate?.content?.parts?.map(p => p.text || '').join('') || '';
+    candidate?.content?.parts
+      ?.filter(part => !part.thought)
+      .map(p => p.text || '')
+      .join('') || '';
   if (!String(text).trim()) {
     throw new Error('Empty response from Gemini');
   }
-  return sanitizeAssistantText(text);
+  return parseAssistantReply(text);
+}
+
+const catalogMeaning = value => {
+  const text = String(value || '').trim();
+  if (!text || /meaning coming soon/i.test(text)) {
+    return '';
+  }
+  return text;
+};
+
+async function enrichNamesFromCatalog(parsed) {
+  const names = parsed?.structured?.names;
+  if (!Array.isArray(names) || !names.length) {
+    return parsed;
+  }
+
+  const needsLookup = names.some(
+    item => !item.meaning || !item.origin || !item.pronunciation,
+  );
+  if (!needsLookup) {
+    return parsed;
+  }
+
+  let catalog = [];
+  try {
+    catalog = await fetchAllBabyNames();
+  } catch (_) {
+    return parsed;
+  }
+  if (!catalog.length) {
+    return parsed;
+  }
+
+  const byName = new Map();
+  catalog.forEach(entry => {
+    const key = String(entry?.name || '')
+      .trim()
+      .toLowerCase();
+    if (key && !byName.has(key)) {
+      byName.set(key, entry);
+    }
+  });
+
+  const enrichedNames = names.map(item => {
+    const match = byName.get(String(item.name || '').trim().toLowerCase());
+    if (!match) {
+      return item;
+    }
+    return {
+      ...item,
+      meaning: item.meaning || catalogMeaning(match.meaning),
+      origin: item.origin || catalogMeaning(match.origin),
+      pronunciation:
+        item.pronunciation ||
+        catalogMeaning(match.syllables) ||
+        catalogMeaning(match.pronunciation),
+    };
+  });
+
+  const structured = {
+    ...parsed.structured,
+    names: enrichedNames,
+  };
+  return {
+    ...parsed,
+    structured,
+    content: formatAssistantPlainText(structured) || parsed.content,
+  };
 }
 
 /**
@@ -211,7 +235,7 @@ export async function sendBabyNameChatMessage({messages} = {}) {
   }
 
   if (!isGeminiConfigured()) {
-    throw new Error('Gemini API key is not configured');
+    throw new Error('AI is not configured');
   }
 
   const contents = toGeminiContents(messages);
@@ -219,38 +243,14 @@ export async function sendBabyNameChatMessage({messages} = {}) {
     throw new Error('Cannot generate content from an empty prompt.');
   }
 
-  let lastError;
-  for (const modelName of GEMINI_MODEL_FALLBACKS) {
-    try {
-      const content = await callModel(modelName, contents);
-      return {
-        id: createMessageId(),
-        role: 'assistant',
-        content,
-        createdAt: new Date().toISOString(),
-      };
-    } catch (error) {
-      lastError = error;
-      const msg = error instanceof Error ? error.message : String(error);
-      if (
-        msg.includes('API_KEY_INVALID') ||
-        msg.includes('API key not valid') ||
-        msg.includes('not configured')
-      ) {
-        throw error;
-      }
-      if (!isRetryable(msg)) {
-        throw error;
-      }
-      if (__DEV__) {
-        console.log('[BabyNameAI] model fallback after error on', modelName);
-      }
-    }
-  }
-
-  throw lastError instanceof Error
-    ? lastError
-    : new Error('AI generation failed.');
+  const parsed = await enrichNamesFromCatalog(await callProxy(contents));
+  return {
+    id: createMessageId(),
+    role: 'assistant',
+    content: parsed.content,
+    structured: parsed.structured,
+    createdAt: new Date().toISOString(),
+  };
 }
 
 export const createChatMessage = (role, content) => ({
@@ -260,10 +260,13 @@ export const createChatMessage = (role, content) => ({
   createdAt: new Date().toISOString(),
 });
 
+export {sanitizeAssistantText, parseAssistantReply};
+
 export default {
   sendBabyNameChatMessage,
   getBabyNameAiErrorMessage,
   createChatMessage,
   toGeminiContents,
   sanitizeAssistantText,
+  parseAssistantReply,
 };

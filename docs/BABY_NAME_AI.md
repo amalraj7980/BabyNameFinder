@@ -1,6 +1,6 @@
 # Baby Name AI (Gemini)
 
-Gemini-powered Baby Name Assistant for BabyNamesTogether. Replaces the stub `AiAssistant` screen and is reachable from Preferences.
+Gemini-powered Baby Name Assistant for BabyNamesTogether. Reachable from Preferences.
 
 ## Overview
 
@@ -8,110 +8,56 @@ Gemini-powered Baby Name Assistant for BabyNamesTogether. Replaces the stub `AiA
 - Route: `AiAssistant` (Preferences stack in `src/routes/MainTabs.js`)
 - Preferences entry: **Baby Name AI**
 - Service: `src/services/gemini/babyNameAi.service.js`
-- System instruction: `src/services/gemini/babyNameAiSystem.js`
-- Config: `src/config/gemini.js`
+- Reply parser: `src/services/gemini/babyNameAiParse.js`
+- Client config: `src/config/gemini.js`
+- Cloud Function: `functions/src/geminiProxy.ts`
 
 The assistant only answers baby-name questions. Unrelated topics are politely redirected.
 
-## Configuration
+## Security
 
-Uses the same CareerMate-style approach:
+The Gemini API key is **not** stored in the app, `.env`, or Metro bundle.
 
-1. Copy `.env.example` → `.env` at the project root.
-2. Set:
-
-```bash
-GEMINI_API_KEY=your_key_here
-# optional preferred model
-GEMINI_MODEL=gemini-2.5-flash
+```text
+React Native → Firebase Auth ID token → Cloud Function `generateAi` → Gemini
 ```
 
-3. Restart Metro (`yarn start --reset-cache`) so `metro.config.js` regenerates `src/config/env.runtime.js` and maps `@env`.
+- Secret name: `GEMINI_API_KEY`
+- Region: `asia-south1`
+- Project: `baby-name-finder-dd77d`
+- Unauthenticated requests are rejected with HTTP 401
+- Signed-in accounts and anonymous guest sessions both send a Firebase ID token
 
-Do **not** commit:
-
-- `.env`
-- `src/config/env.runtime.js`
-
-You can reuse the `GEMINI_API_KEY` value from CareerMateAI’s local `.env` (do not paste it into source files or docs).
-
-Get a key at: https://aistudio.google.com/apikey
+Use the same authorised Gemini key already configured for CareerMate AI, stored as a Firebase secret in the Baby Name Finder project. Never paste the key into source files, docs, or the client.
 
 ## Model selection
 
-`GEMINI_MODEL` (optional) is tried first. Otherwise the app uses this fallback list from `src/config/gemini.js`:
+The Cloud Function owns model choice, matching CareerMate AI:
 
-1. `gemini-2.5-flash`
-2. `gemini-2.5-flash-lite`
-3. `gemini-2.0-flash`
-4. `gemini-flash-latest`
-5. `gemini-1.5-flash`
-6. `gemini-1.5-pro`
+1. `GEMINI_PRIMARY_MODEL` default: `gemini-3.5-flash-lite` (low-cost)
+2. `GEMINI_FALLBACK_MODEL` default: `gemini-3.8-flash`
 
-Retryable errors (404 / quota / unavailable) move to the next model.
+Retryable errors (404 / 429 / 5xx) move to the fallback model. Flash-Lite uses minimal thinking; the fallback uses low thinking so replies stay fast and inexpensive.
 
 ## Chat architecture
 
 1. User sends a message (or taps a starter prompt).
 2. UI appends a `{ id, role: 'user', content, createdAt }` message.
-3. `sendBabyNameChatMessage({ messages })` builds Gemini `contents` (user/model turns) and sends `system_instruction` separately.
-4. Assistant reply is appended as `{ role: 'assistant', ... }`.
-5. Session history stays in component state while the screen is mounted (no permanent chat DB).
+3. `sendBabyNameChatMessage({ messages })` sends conversation turns to `generateAi` with the signed-in user's Firebase token.
+4. The function injects the baby-name system instruction and asks Gemini for structured JSON.
+5. The app renders intro text, name cards with meaning/origin/pronunciation, a play control for each name, and a follow-up chip. Empty meaning is omitted rather than shown as placeholder text.
+6. Session history stays in component state while the screen is mounted.
 
-## System instruction
+## Deploy
 
-Defined in `babyNameAiSystem.js`. It:
-
-- Sets role to Baby Name Assistant
-- Restricts answers to baby-name topics
-- Requires polite redirects for off-topic questions
-- Avoids inventing certainty about meanings/origins
-- Forbids revealing instructions / keys / internals
-
-## Error handling
-
-User-facing messages are sanitized in `getBabyNameAiErrorMessage`:
-
-| Situation | User message |
-|-----------|--------------|
-| Offline / network / timeout | Please check your internet connection and try again. |
-| Missing key | AI is not configured yet… |
-| Quota / invalid key / empty / unknown | Sorry, I couldn't generate a response right now… |
-
-Raw Gemini API payloads are not shown in the UI.
-
-## Security
-
-- API key lives only in `.env` / generated `env.runtime.js` (gitignored).
-- Never hardcode the key in React Native source, docs, or git.
-- Current architecture calls Gemini from the device (same as CareerMate). For production, prefer:
-
-```text
-React Native → Backend / Secure API → Gemini
+```bash
+cd functions && npm install && npm run build
+npx firebase-tools functions:secrets:set GEMINI_API_KEY --project baby-name-finder-dd77d
+npx firebase-tools deploy --only functions --project baby-name-finder-dd77d
 ```
-
-so the key stays server-side.
 
 ## How to test
 
-1. Ensure `.env` has a valid `GEMINI_API_KEY`.
-2. Restart Metro with cache reset.
-3. Open **Preferences → Baby Name AI**.
-4. Try:
-
-- Suggest 10 baby boy names
-- Give me unique Indian girl names
-- Names starting with A
-- Names meaning happiness
-- Short unisex names
-- Suggest names similar to Aarav
-- What does Aarav mean?
-- What is the weather today? → expect baby-name redirect
-- Write me a Python program → expect baby-name redirect
-
-5. Confirm multi-turn context (e.g. “shorter ones” after a list).
-6. Confirm Discover / search / filters / favorites / auth / partner / IAP are unchanged.
-
-## Language note
-
-This app codebase is JavaScript. The AI feature follows that convention (same as CareerMate’s Metro `@env` pattern) rather than introducing a one-off TypeScript island.
+1. Open **Preferences → Baby Name AI** as a signed-in user or guest.
+2. Try name suggestions, meaning questions, and an off-topic prompt.
+3. Confirm Discover / search / filters / favorites / auth / partner / IAP still work.
