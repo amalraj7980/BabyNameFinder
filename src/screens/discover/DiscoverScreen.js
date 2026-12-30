@@ -28,6 +28,7 @@ import {Fonts} from '../../styles';
 import {DesignTokens as T} from '../../theme/designTokens';
 import {BrandMark} from '../../components/ui/DesignSystem';
 import {NamesLoadingState} from '../../components/NamesLoadingState';
+import DiscoverAgentIcon from '../../components/DiscoverAgentIcon';
 import {
   disLikeUser,
   likeUser,
@@ -1251,13 +1252,22 @@ const DiscoverScreen = ({navigation}) => {
         <Text style={styles.headerMode} numberOfLines={1}>
           {headerTitle}
         </Text>
-        <TouchableOpacity
-          style={styles.filterBtn}
-          onPress={() => navigation.navigate('NameFilterSearch')}
-          accessibilityRole="button"
-          accessibilityLabel="Filter names">
-          <Ionicons name="options-outline" size={20} color={C.text} />
-        </TouchableOpacity>
+        <View style={styles.headerActions}>
+          <TouchableOpacity
+            style={styles.agentBtn}
+            onPress={() => navigation.navigate('InAppPurchase')}
+            accessibilityRole="button"
+            accessibilityLabel="Baby Name AI. Open Pro">
+            <DiscoverAgentIcon />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.filterBtn}
+            onPress={() => navigation.navigate('NameFilterSearch')}
+            accessibilityRole="button"
+            accessibilityLabel="Filter names">
+            <Ionicons name="options-outline" size={20} color={C.text} />
+          </TouchableOpacity>
+        </View>
       </View>
 
       <View
@@ -1537,6 +1547,18 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.semibold,
     fontSize: 15,
     color: C.text,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  agentBtn: {
+    width: 50,
+    height: 50,
+    marginRight: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   filterBtn: {
     width: 40,

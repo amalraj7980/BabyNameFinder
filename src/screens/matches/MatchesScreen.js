@@ -23,6 +23,7 @@ import {useFocusEffect} from '@react-navigation/native';
 import {Fonts} from '../../styles';
 import {DesignTokens as T} from '../../theme/designTokens';
 import {BrandMark} from '../../components/ui/DesignSystem';
+import DiscoverAgentIcon from '../../components/DiscoverAgentIcon';
 import {disLikeUser} from '../../api';
 import {AuthContext} from '../../context/AuthContext';
 import {
@@ -220,7 +221,7 @@ const MatchesScreen = ({navigation}) => {
     () => ({
       flexGrow: 1,
       paddingHorizontal: 14,
-      paddingBottom: Math.max(insets.bottom, 12) + 16,
+      paddingBottom: Math.max(insets.bottom, 12) + 112,
     }),
     [insets.bottom],
   );
@@ -401,6 +402,15 @@ const MatchesScreen = ({navigation}) => {
           </View>
         ) : null}
       </View>
+
+      <TouchableOpacity
+        style={styles.agentFab}
+        onPress={() => navigation.navigate('InAppPurchase')}
+        activeOpacity={0.88}
+        accessibilityRole="button"
+        accessibilityLabel="Baby Name AI. Open Pro">
+        <DiscoverAgentIcon />
+      </TouchableOpacity>
     </View>
   );
 };
@@ -606,6 +616,20 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.medium,
     fontSize: 12,
     color: T.colors.textTertiary,
+  },
+  agentFab: {
+    position: 'absolute',
+    right: 16,
+    bottom: 18,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: T.colors.surface,
+    borderWidth: 1,
+    borderColor: T.colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...T.shadow.soft,
   },
 });
 

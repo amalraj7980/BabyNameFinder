@@ -63,6 +63,11 @@ const MatchesStack = () => (
       component={NameInformation}
       options={{headerShown: false}}
     />
+    <MatchesStackNav.Screen
+      name="InAppPurchase"
+      component={InAppPurchase}
+      options={{headerShown: false}}
+    />
   </MatchesStackNav.Navigator>
 );
 
