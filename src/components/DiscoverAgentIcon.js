@@ -3,13 +3,13 @@ import {Animated, Easing, StyleSheet, View} from 'react-native';
 import {useIsFocused} from '@react-navigation/native';
 import Svg, {Circle, Ellipse, Path, Rect} from 'react-native-svg';
 
-const SIZE = 50;
+const DEFAULT_SIZE = 50;
 
 /**
  * Looping Baby Name AI agent for the Discover header.
  * Original cute visor-robot mascot, animated so the feature is easy to notice.
  */
-const DiscoverAgentIcon = () => {
+const DiscoverAgentIcon = ({size = DEFAULT_SIZE}) => {
   const focused = useIsFocused();
   const bob = useRef(new Animated.Value(0)).current;
   const sway = useRef(new Animated.Value(0)).current;
@@ -90,9 +90,13 @@ const DiscoverAgentIcon = () => {
   });
 
   return (
-    <View style={styles.wrap} pointerEvents="none">
-      <Animated.View style={[styles.stage, {transform: [{translateY}, {rotate}]}]}>
-        <Svg width={SIZE} height={SIZE} viewBox="0 0 72 72">
+    <View style={[styles.wrap, {width: size, height: size}]} pointerEvents="none">
+      <Animated.View
+        style={[
+          styles.stage,
+          {width: size, height: size, transform: [{translateY}, {rotate}]},
+        ]}>
+        <Svg width={size} height={size} viewBox="0 0 72 72">
           <Ellipse cx="36" cy="66.5" rx="13" ry="2.6" fill="rgba(58,46,42,0.14)" />
 
           <Circle cx="20" cy="24" r="11" fill="#74A8F8" />
@@ -150,15 +154,10 @@ const DiscoverAgentIcon = () => {
 
 const styles = StyleSheet.create({
   wrap: {
-    width: SIZE,
-    height: SIZE,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stage: {
-    width: SIZE,
-    height: SIZE,
-  },
+  stage: {},
 });
 
 export default DiscoverAgentIcon;

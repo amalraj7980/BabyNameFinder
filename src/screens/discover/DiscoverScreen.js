@@ -1256,9 +1256,11 @@ const DiscoverScreen = ({navigation}) => {
           <TouchableOpacity
             style={styles.agentBtn}
             onPress={() => navigation.navigate('InAppPurchase')}
+            activeOpacity={0.75}
             accessibilityRole="button"
-            accessibilityLabel="Baby Name AI. Open Pro">
-            <DiscoverAgentIcon />
+            accessibilityLabel="Baby Name AI. Open Pro"
+            accessibilityHint="Opens Baby Names Pro">
+            <DiscoverAgentIcon size={38} />
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.filterBtn}
@@ -1554,11 +1556,17 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   agentBtn: {
-    width: 50,
-    height: 50,
-    marginRight: 15,
+    width: 44,
+    height: 44,
+    marginRight: 10,
+    borderRadius: 22,
+    backgroundColor: C.surface,
+    borderWidth: 1.5,
+    borderColor: C.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'visible',
+    ...softShadow,
   },
   filterBtn: {
     width: 40,
