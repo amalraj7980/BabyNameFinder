@@ -35,8 +35,8 @@ android {
         applicationId "com.genesis.baby.names"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 13
-        versionName "2.1.2"
+        versionCode 14
+        versionName "2.1.3"
         multiDexEnabled true
         // react-native-iap store flavor
         missingDimensionStrategy "store", "play"
