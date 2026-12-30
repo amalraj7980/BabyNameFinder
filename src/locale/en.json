@@ -1,5 +1,5 @@
 {
-  "appName": "Baby Names",
+  "appName": "Baby Names AI",
   "version": "Version",
   "navigation": {
     "profile": "Profile",
@@ -112,12 +112,12 @@
   "appUpdate": {
     "updateNow": "Update now",
     "forceTitleLine1": "Update required for",
-    "forceTitleLine2": "Baby Names",
-    "forceMessage": "The current version of this application is no longer supported. Please update to continue using Baby Names Together.",
+    "forceTitleLine2": "Baby Names AI",
+    "forceMessage": "The current version of this application is no longer supported. Please update to continue using Baby Names AI.",
     "closeApp": "No, Thanks! Close the app",
     "optionalTitleLine1": "Update available for",
-    "optionalTitleLine2": "Baby Names",
-    "optionalMessage": "A newer version of Baby Names Together is ready with improvements and fixes. You can update now, or continue and update later.",
+    "optionalTitleLine2": "Baby Names AI",
+    "optionalMessage": "A newer version of Baby Names AI is ready with improvements and fixes. You can update now, or continue and update later.",
     "maybeLater": "Maybe later",
     "title": "Update Available",
     "message": "The current version of this application is no longer supported. We apologize for any inconvenience we may have caused you."

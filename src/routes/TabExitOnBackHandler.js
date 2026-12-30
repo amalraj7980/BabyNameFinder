@@ -46,7 +46,7 @@ export const TabExitOnBackHandler = () => {
       title={locale?.alert?.exitApp?.title || 'Do you want to exit?'}
       description={
         locale?.alert?.exitApp?.description ||
-        'Are you sure you want to close Baby Names Together?'
+        'Are you sure you want to close Baby Names AI?'
       }
       secondaryText={locale?.alert?.exitApp?.bT_cancel || 'Cancel'}
       primaryText={locale?.alert?.exitApp?.bT_exit || 'Exit'}

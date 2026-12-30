@@ -13,7 +13,7 @@ import {appUpdateStore} from './appUpdateStore';
 const LOG_TAG = '[AppUpdate]';
 const DEFAULT_TITLE = 'Update Available';
 const DEFAULT_MESSAGE =
-  'A new version of Baby Names Together is available. Please update to continue.';
+  'A new version of Baby Names AI is available. Please update to continue.';
 
 const DEFAULT_VERSION_SEED = {
   android: {

@@ -1,7 +1,7 @@
 /** Firebase project / Android package — from google-services.json */
 export const ANDROID_PACKAGE_NAME = 'com.genesis.baby.names';
 export const FIREBASE_PROJECT_ID = 'baby-name-finder-dd77d';
-export const APP_NAME = 'Baby Names Together';
+export const APP_NAME = 'Baby Names AI';
 
 export const AUTH_LINK_HOST = 'baby-name-finder-dd77d.firebaseapp.com';
 export const AUTH_LINK_PATH = '/auth';

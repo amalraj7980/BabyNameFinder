@@ -47,13 +47,13 @@ const ForceUpdateScreen = () => {
     ? copy.forceTitleLine1 || 'Update required for'
     : copy.optionalTitleLine1 || 'Update available for';
   const titleLine2 = isForce
-    ? copy.forceTitleLine2 || 'Baby Names'
-    : copy.optionalTitleLine2 || 'Baby Names';
+    ? copy.forceTitleLine2 || 'Baby Names AI'
+    : copy.optionalTitleLine2 || 'Baby Names AI';
   const message = isForce
     ? copy.forceMessage ||
-      'The current version of this application is no longer supported. Please update to continue using Baby Names Together.'
+      'The current version of this application is no longer supported. Please update to continue using Baby Names AI.'
     : copy.optionalMessage ||
-      'A newer version of Baby Names Together is ready with improvements and fixes. You can update now, or continue and update later.';
+      'A newer version of Baby Names AI is ready with improvements and fixes. You can update now, or continue and update later.';
   const secondaryLabel = isForce
     ? copy.closeApp || 'No, Thanks! Close the app'
     : copy.maybeLater || 'Maybe later';

@@ -59,7 +59,7 @@ const OnboardingPartnerScreen = ({navigation}) => {
       try {
         await Share.open({
           title: 'Invite your partner',
-          message: `Join me on Baby Names Together! Use code ${code} to start matching names together.`,
+          message: `Join me on Baby Names AI! Use code ${code} to start matching names together.`,
         });
       } catch (shareErr) {
         // User cancelled share sheet — session + code still created on backend
