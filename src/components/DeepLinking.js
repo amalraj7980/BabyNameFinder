@@ -1,7 +1,6 @@
 import {AUTH_DEEP_LINK_PREFIXES} from '../firebase/config';
 
 export const prefixes = [
-  'https://lily.ria.rocks',
   ...AUTH_DEEP_LINK_PREFIXES,
   'babynames://',
 ];
